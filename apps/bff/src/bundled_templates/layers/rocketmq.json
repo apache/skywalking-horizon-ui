@@ -287,7 +287,7 @@
         "type": "line",
         "expressions": [
           "meter_rocketmq_topic_producer_tps",
-          "meter_rocketmq_topic_consumer_group_tps"
+          "meter_rocketmq_topic_consumer_tps_by_group"
         ],
         "expressionLabels": [
           "producer",
