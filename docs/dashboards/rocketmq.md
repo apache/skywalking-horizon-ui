@@ -78,7 +78,7 @@ For one selected broker, focused on the broker's produce / consume throughput an
 
 For one selected topic, covering producer / consumer-group throughput, message size, consumer latency, offsets, and lag.
 
-- **Producer / Consumer Group TPS** — produce throughput and consumer-group consume throughput per second on one chart (`meter_rocketmq_topic_producer_tps`, `meter_rocketmq_topic_consumer_group_tps`).
+- **Producer / Consumer Group TPS** — produce throughput per second, and consume throughput per second with one line per consumer group, on one chart (`meter_rocketmq_topic_producer_tps`, `meter_rocketmq_topic_consumer_tps_by_group`).
 
 - **Message Size (MB)** — produced and consumed message size for the topic, in MB (`meter_rocketmq_topic_producer_message_size/1024/1024`, `meter_rocketmq_topic_consumer_message_size/1024/1024`).
 
