@@ -196,7 +196,7 @@
 
 --- (MPL-2.0 OR Apache-2.0) ---
 
-  * dompurify@3.4.17
+  * dompurify@3.5.1
 
 --- 0BSD ---
 
@@ -438,7 +438,7 @@
   * cookie@2.0.1
   * cookie-signature@1.2.2
   * cors@2.8.6
-  * cross-spawn@7.0.6
+  * cross-spawn@7.1.2
   * csstype@3.2.3
   * dateformat@4.6.3
   * debug@4.4.3
@@ -608,7 +608,7 @@
   * vue-i18n@10.0.8
   * vue-router@4.6.4
   * wrap-ansi@7.0.0
-  * ws@8.21.1
+  * ws@8.23.1
   * xtend@4.0.2
   * yargs@17.7.3
   * zod@3.25.76
