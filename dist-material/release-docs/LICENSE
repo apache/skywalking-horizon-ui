@@ -357,9 +357,10 @@
   * @fastify/send@4.1.0
   * @fastify/static@10.1.2
   * @hono/node-server@2.1.6
-  * @intlify/core-base@10.0.8
-  * @intlify/message-compiler@10.0.8
-  * @intlify/shared@10.0.8
+  * @intlify/core-base@11.4.27
+  * @intlify/devtools-types@11.4.27
+  * @intlify/message-compiler@11.4.27
+  * @intlify/shared@11.4.27
   * @jridgewell/resolve-uri@3.1.2
   * @jridgewell/sourcemap-codec@1.5.5
   * @jridgewell/trace-mapping@0.3.31
@@ -605,7 +606,7 @@
   * vary@1.1.2
   * vue@3.5.44
   * vue-demi@0.14.10
-  * vue-i18n@10.0.8
+  * vue-i18n@11.4.27
   * vue-router@4.6.4
   * wrap-ansi@7.0.0
   * ws@8.23.1
