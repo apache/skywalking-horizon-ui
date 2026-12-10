@@ -39,7 +39,8 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/diagnostics.js';
 
-import { EXT_LAYER, EXT_LAYER_DRAFT, LAYER, LOCAL_EDITS_KEY } from '../fixture.js';
+import { CONSUMER_SERVICE, EXT_LAYER, EXT_LAYER_DRAFT, LAYER, LOCAL_EDITS_KEY, PROVIDER_SERVICE } from '../fixture.js';
+import { selectService } from '../support/layer.js';
 
 const ADMIN = `/admin/layer-dashboards?layer=${LAYER.toUpperCase()}&scope=service`;
 /** Preview mode is set from the URL on every navigation, so an admin URL
@@ -381,31 +382,45 @@ test('a previewed page loads metrics for its primary AND its pinned entities', a
   );
 
   const refusals: string[] = [];
+  // Comparison requests use SkyWalking's normal-service ID, not its display name.
+  const consumerId = `${Buffer.from(CONSUMER_SERVICE).toString('base64')}.1`;
+  const loadedServices = new Set<string>();
   page.on('response', (r) => {
-    if (r.status() === 404 && /\/api\/layer\/[^/]+\/dashboard/.test(r.url())) refusals.push(r.url());
-  });
-  let posts = 0;
-  page.on('request', (r) => {
-    if (r.method() === 'POST' && /\/api\/layer\/[^/]+\/dashboard/.test(r.url())) posts += 1;
+    if (!/\/api\/layer\/[^/]+\/dashboard/.test(r.url())) return;
+    if (r.status() === 404) refusals.push(r.url());
+    if (r.request().method() !== 'POST' || !r.ok()) return;
+    const body = r.request().postDataJSON() as { service?: string; widgets?: { id: string }[] };
+    if (body.service && body.widgets?.some((w) => w.id === 'prev-load')) loadedServices.add(body.service);
   });
 
   await page.goto(`/layer/${LAYER}/service/page/pinned?mode=preview&source=local`);
   await expect(page.locator('.page-heading')).toHaveText('Pinned', { timeout: READY });
   await expect(page.locator('.widget').first()).toBeVisible({ timeout: READY });
+  await selectService(page, PROVIDER_SERVICE);
+  await expect.poll(() => [...loadedServices], { timeout: READY }).toContain(PROVIDER_SERVICE);
 
   // Pin a SECOND service: the comparison fan-out is a separate request per
   // pinned entity, and it qualified itself with a page OAP has never seen
   // while the primary had already stopped doing so.
   await page.locator('button.sw-btn.switch').first().click();
-  const locks = page.locator('.picker .lock-btn');
-  await expect(locks.first()).toBeVisible({ timeout: READY });
-  const lockable = await locks.count();
-  expect(lockable, 'fixture must report >= 2 services to pin one against another').toBeGreaterThan(1);
-  await locks.nth(0).click();
-  await locks.nth(1).click();
+  const picker = page.locator('.picker-table');
+  await picker.locator('tr.row', { hasText: PROVIDER_SERVICE }).locator('.lock-btn').click();
+  // Observe a new request after pinning, not a response left over from
+  // whichever service the page initially selected.
+  const [pinnedRequest] = await Promise.all([
+    page.waitForRequest((r) => {
+      if (r.method() !== 'POST' || !/\/api\/layer\/[^/]+\/dashboard/.test(r.url())) return false;
+      const body = r.postDataJSON() as { service?: string; widgets?: { id: string }[] };
+      return body.service === consumerId && Boolean(body.widgets?.some((w) => w.id === 'prev-load'));
+    }, { timeout: READY }),
+    picker.locator('tr.row', { hasText: CONSUMER_SERVICE }).locator('.lock-btn').click(),
+  ]);
+  expect((await pinnedRequest.response())?.ok(), 'pinned service metrics request must succeed').toBe(true);
   await page.waitForTimeout(6000);
 
-  expect(posts, 'no metrics were requested — the assertion below would be vacuous').toBeGreaterThan(0);
+  await expect.poll(() => [...loadedServices], { timeout: READY }).toEqual(
+    expect.arrayContaining([PROVIDER_SERVICE, consumerId]),
+  );
   expect(refusals, 'metrics refused for a page that exists only in the draft').toEqual([]);
 });
 
@@ -688,7 +703,8 @@ test('turning a component off warns, then removes every trace of it from the dra
   await page.getByRole('button', { name: 'Turn off and delete', exact: true }).click();
   await expect(msg).toBeHidden({ timeout: READY });
   await page.locator('button:has-text("Save")').first().click();
-  await expect(page.locator('.sync-msg, .save-msg').first()).toBeVisible({ timeout: READY }).catch(() => {});
+  await expect(page.locator('.save-msg')).toBeVisible({ timeout: READY });
+  await expect(page.locator('.save-msg')).toContainText('Saved to your browser (local).', { timeout: READY });
 
   // Inspect the SAVED draft, not the screen: dormant configuration is
   // invisible by definition — a grid with no row to open it and no
