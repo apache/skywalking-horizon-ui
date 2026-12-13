@@ -37,7 +37,7 @@
     "build:mcp-app": "pnpm --filter ui run build:mcp-app && node scripts/build-mcp-app.mjs"
   },
   "devDependencies": {
-    "protobufjs": "^8.7.2",
+    "protobufjs": "^8.8.0",
     "typescript": "~5.6.3",
     "yaml": "^2.9.0"
   },
@@ -56,7 +56,8 @@
       "cross-spawn@>=7.0.0 <7.1.1": "^7.1.1",
       "esbuild@<0.25.0": ">=0.25.0",
       "shell-quote@<1.8.4": ">=1.8.4",
-      "brace-expansion@>=5.0.0 <5.0.8": ">=5.0.8"
+      "brace-expansion@>=5.0.0 <5.0.8": ">=5.0.8",
+      "protobufjs@>=7.0.0 <7.6.6": "^7.6.6"
     }
   }
 }
