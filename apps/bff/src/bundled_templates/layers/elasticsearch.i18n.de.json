@@ -195,7 +195,7 @@
       },
       {
         "id": "search_time",
-        "title": "Mittlere Suchzeit / Anf. (s)",
+        "title": "Mittlere Suchzeit / Anf. (ms)",
         "expressionLabels": [
           "fetch",
           "query",

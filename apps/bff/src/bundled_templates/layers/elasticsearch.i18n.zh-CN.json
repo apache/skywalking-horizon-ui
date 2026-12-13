@@ -200,7 +200,7 @@
       },
       {
         "id": "search_time",
-        "title": "每请求平均搜索耗时（s）",
+        "title": "每请求平均搜索耗时（ms）",
         "expressionLabels": [
           "fetch",
           "query",

@@ -446,7 +446,7 @@
       },
       {
         "id": "search_time",
-        "title": "Avg Search Time / Req (s)",
+        "title": "Avg Search Time / Req (ms)",
         "type": "line",
         "expressions": [
           "meter_elasticsearch_index_search_fetch_avg_time",
