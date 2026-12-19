@@ -323,7 +323,7 @@
   * pg-int8@1.0.1
   * picocolors@1.1.1
   * potpack@1.0.2
-  * semver@7.8.5
+  * semver@7.8.6
   * setprototypeof@1.2.0
   * split2@4.2.0
   * strict-event-emitter-types@2.0.0
