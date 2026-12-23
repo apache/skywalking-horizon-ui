@@ -85,7 +85,7 @@ export const auditPostgresSchema = z
     statementTimeoutMs: z.number().int().positive().max(MAX_TIMEOUT_MS).default(1000),
   })
   .strict()
-  .default({});
+  .prefault({});
 
 /**
  * Where BanyanDB is, and who this Horizon is when it talks to it.
@@ -127,7 +127,7 @@ const auditBanyanDBSchema = z
     deadlineMs: z.number().int().positive().max(60_000).default(10_000),
   })
   .strict()
-  .default({});
+  .prefault({});
 
 export const auditSchema = z
   .object({
@@ -162,7 +162,7 @@ export const auditSchema = z
     banyandb: auditBanyanDBSchema,
   })
   .strict()
-  .default({});
+  .prefault({});
 
 /**
  * The consistency rules that must NOT be zod refinements — see `auditSchema`.

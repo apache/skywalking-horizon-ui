@@ -1263,7 +1263,7 @@ describe('an invalid stored template — checked or disabled, never written over
     const row = (res.json() as { rows: Array<{ name: string; status: string; problems?: unknown }> }).rows.find(
       (r) => r.name === 'horizon.layer.GENERAL',
     );
-    expect(row).toMatchObject({ status: 'invalid', problems: [{ path: ['components'], message: 'Required' }] });
+    expect(row).toMatchObject({ status: 'invalid', problems: [{ path: ['components'], message: 'Invalid input: expected object, received undefined' }] });
     await app.close();
   });
 

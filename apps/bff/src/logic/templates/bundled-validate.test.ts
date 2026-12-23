@@ -110,7 +110,7 @@ describe('validateBundledTemplates — service-list header', () => {
     });
     expect(findings).toHaveLength(1);
     expect(findings[0].path).toBe('layer-header.columns.0.aggregation');
-    expect(findings[0].message).toContain("'sum' | 'avg'");
+    expect(findings[0].message).toContain('"sum"|"avg"');
   });
 
   it('rejects an orderBy that names no column', () => {

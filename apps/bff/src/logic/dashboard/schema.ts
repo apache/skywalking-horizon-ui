@@ -23,6 +23,17 @@
 import { z } from 'zod';
 import { LINE_VALUE_CALCULATIONS, LINE_VALUE_LAYOUTS } from '@skywalking-horizon-ui/api-client';
 
+/** A map from a metric value to text. A `__proto__` key is refused here because
+ *  zod's record skips it unchecked, while Fastify refuses a request body that
+ *  has one: a stored widget with that key would fail its whole dashboard batch. */
+const valueTextSchema = z
+  .unknown()
+  .refine((v) => typeof v !== 'object' || v === null || !Object.hasOwn(v, '__proto__'), {
+    path: ['__proto__'],
+    error: '`__proto__` cannot be used as a key',
+  })
+  .pipe(z.record(z.string(), z.string()));
+
 /** A leaf widget — the five queryable kinds, used both at the top level and
  *  inside a tab panel. `widgetSchema` below extends it to add the `tab`
  *  container (one level deep: a tab's children are leaves). */
@@ -57,8 +68,8 @@ const leafWidgetSchema = z.object({
   // Card value formatting + enum maps. The resolver gates colored status
   // chips on format:'enum' + valueColors, so both must survive validation.
   format: z.enum(['int', 'decimal', 'compact', 'duration', 'enum']).optional(),
-  valueMap: z.record(z.string()).optional(),
-  valueColors: z.record(z.string()).optional(),
+  valueMap: valueTextSchema.optional(),
+  valueColors: valueTextSchema.optional(),
   labelTopN: z.number().int().min(1).max(50).optional(),
   // Structured visibility gate. `.catch(undefined)` makes the parse
   // TOLERANT: a legacy free-text predicate (`"<metric> has value"` /

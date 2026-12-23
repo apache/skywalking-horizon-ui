@@ -37,7 +37,9 @@ const serverPortDefault = (() => {
 const serverSchema = z
   .object({
     host: z.string().default(serverHostDefault),
-    port: z.number().int().positive().default(serverPortDefault),
+    // `.prefault`, not `.default`: zod does not check a `.default` value, and this
+    // one comes from the environment (0.5 rounds down to port 0).
+    port: z.number().int().positive().prefault(serverPortDefault),
     staticDir: z.string().optional(),
     /**
      * The PUBLIC base URL operators reach this Horizon at, e.g.
@@ -141,7 +143,7 @@ const oapSchema = z
         otlpPath: z.string().default('/otlp'),
       })
       .strict()
-      .default({}),
+      .prefault({}),
   })
   .strict();
 
@@ -458,7 +460,7 @@ const ssoSchema = z
     roles: ssoRolesSchema,
   })
   .strict()
-  .default({});
+  .prefault({});
 
 const authSchema = z
   .object({
@@ -494,7 +496,7 @@ const authSchema = z
     tokensFile: z.string().default(''),
   })
   .strict()
-  .default({ backend: 'local', local: { users: [] } });
+  .prefault({ backend: 'local', local: { users: [] } });
 
 /** An IP literal or a CIDR block, which is all Fastify's `trustProxy` accepts
  *  in string form. Kept here so a bad value is refused where it was written. */
@@ -541,7 +543,7 @@ const rbacSchema = z
     landingByRole: z.record(z.string(), z.string()).default(BUILTIN_LANDING_BY_ROLE),
   })
   .strict()
-  .default({})
+  .prefault({})
   .transform((rbac) =>
     rbac.builtinRoles === 'keep'
       ? {
@@ -642,7 +644,7 @@ const sourceMapsSchema = z
     bootMountDir: z.string().default(sourceMapsDirDefault),
   })
   .strict()
-  .default({});
+  .prefault({});
 
 // AI assistant (chat/LLM). OFF by default. Transport-pluggable + vendor-neutral:
 // the DEFAULT is `openai-compatible` (any OpenAI-shaped endpoint — OpenAI,
@@ -701,12 +703,13 @@ const aiSchema = z
     starters: z.array(z.string().min(1)).default([]),
     /** Client IndexedDB conversation-history cap (MB). */
     history: z
-      .object({ maxMb: z.number().int().positive().default(aiHistoryMaxMbDefault) })
+      // `.prefault` checks the value from the environment; 0 would mean no cap.
+      .object({ maxMb: z.number().int().positive().prefault(aiHistoryMaxMbDefault) })
       .strict()
-      .default({}),
+      .prefault({}),
   })
   .strict()
-  .default({});
+  .prefault({});
 
 // MCP — external agents (Claude Code, Codex, Claude Desktop, …) reading
 // Horizon through the Model Context Protocol. Deliberately NOT nested under
@@ -738,7 +741,7 @@ const mcpSchema = z
     name: z.string().default(process.env.HORIZON_MCP_NAME ?? ''),
   })
   .strict()
-  .default({});
+  .prefault({});
 
 // OAuth — Horizon issuing tokens, which is a different thing from Horizon
 // verifying who you are (`auth.*`). This block makes Horizon an OAuth 2.1
@@ -782,7 +785,7 @@ const oauthSchema = z
     clientMetadataHosts: z.array(z.string().min(1)).default([]),
   })
   .strict()
-  .default({});
+  .prefault({});
 
 // in the UI (an excluded layer simply doesn't appear).
 // Layers hidden from the sidebar / menu even when OAP reports them in
@@ -833,7 +836,7 @@ const performanceSchema = z
             concurrency: z.number().int().min(1).max(16).default(4),
           })
           .strict()
-          .default({}),
+          .prefault({}),
         // 3D infrastructure-map metric fan-out.
         infra3d: z
           .object({
@@ -843,7 +846,7 @@ const performanceSchema = z
             templateConcurrency: z.number().int().min(1).max(32).default(8),
           })
           .strict()
-          .default({}),
+          .prefault({}),
         // Per-layer landing: metric columns fetched in service batches.
         landing: z
           .object({
@@ -851,17 +854,17 @@ const performanceSchema = z
             concurrency: z.number().int().min(1).max(16).default(8),
           })
           .strict()
-          .default({}),
+          .prefault({}),
         // Dashboard widget metric fan-out.
         dashboard: z
           .object({
             bulkSize: z.number().int().min(1).max(12).default(6),
           })
           .strict()
-          .default({}),
+          .prefault({}),
       })
       .strict()
-      .default({}),
+      .prefault({}),
     limits: z
       .object({
         // Service-map render valve: a graph larger than this is rejected
@@ -893,10 +896,10 @@ const performanceSchema = z
             events: z.number().int().min(1).max(500).default(200),
           })
           .strict()
-          .default({}),
+          .prefault({}),
       })
       .strict()
-      .default({}),
+      .prefault({}),
     // AI agent conversations. `listLimit` counts the newest ROUNDS the list
     // folds into rows, not rows — a smaller value lets one long conversation
     // hide the short ones, so the default is OAP's ceiling (`maxListLimit`).
@@ -908,10 +911,10 @@ const performanceSchema = z
         viewTimeoutMs: z.number().int().positive().max(600_000).default(120_000),
       })
       .strict()
-      .default({}),
+      .prefault({}),
   })
   .strict()
-  .default({});
+  .prefault({});
 
 // Template source mode — LOAD-BEARING, see CLAUDE.md "Template source".
 //
@@ -974,11 +977,11 @@ const securitySchema = z
 
 export const configSchema = z
   .object({
-    server: serverSchema.default({}),
+    server: serverSchema.prefault({}),
     layers: layersSchema,
     templates: templatesSchema,
     security: securitySchema,
-    oap: oapSchema.default({}),
+    oap: oapSchema.prefault({}),
     auth: authSchema,
     rbac: rbacSchema,
     session: sessionSchema,

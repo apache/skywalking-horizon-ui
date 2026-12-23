@@ -287,7 +287,7 @@ describe('visualization render tools', () => {
     // handler — the advertised range and the enforced one are the same range.
     await expect(
       byName(ctx).show_topology.invoke({ layer: 'GENERAL', service: 'agent::songs', depth: 99 }),
-    ).rejects.toThrow(/less than or equal to 3/);
+    ).rejects.toThrow(/expected number to be <=3/);
   });
 
   // Several seeds go to the builder comma-joined, which is how it takes more

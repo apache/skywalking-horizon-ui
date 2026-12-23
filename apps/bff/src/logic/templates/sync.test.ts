@@ -979,7 +979,7 @@ describe('invalid rows — stored content that would break the pages built from 
 
     const general = rowOf(status, nameOf(LAYER));
     expect(general).toMatchObject({ status: 'invalid', effective: null });
-    expect(general.problems).toEqual([{ path: ['components'], message: 'Required' }]);
+    expect(general.problems).toEqual([{ path: ['components'], message: 'Invalid input: expected object, received undefined' }]);
     // Kept exactly as stored — the record is the operator's to look at.
     expect(general.remote).toEqual({ id: 'broken', configuration: BROKEN_GENERAL, disabled: false });
     expect(rowOf(status, nameOf(OVERVIEW)).effective).toBe('remote');
@@ -1015,7 +1015,7 @@ describe('invalid rows — stored content that would break the pages built from 
     const oap = fakeOap({ rows: [...seededExceptLayer(), remoteRow('broken', BROKEN_GENERAL, true)] });
     const general = rowOf(await getSyncStatus(depsFor(oap.client)), nameOf(LAYER));
     expect(general.status).toBe('disabled');
-    expect(general.problems).toEqual([{ path: ['components'], message: 'Required' }]);
+    expect(general.problems).toEqual([{ path: ['components'], message: 'Invalid input: expected object, received undefined' }]);
   });
 
   it('does not apply an overlay that would rewrite a value outside the allowlist', async () => {
