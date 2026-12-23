@@ -28,7 +28,9 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter, type Router } from 'vue-router';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
+import type { NativeSpan } from '@/api/client';
 import { i18n } from '@/i18n';
+import TraceDetailCard from '@/render/widgets/TraceDetailCard.vue';
 import ExploreView from './ExploreView.vue';
 
 function jsonResponse(payload: unknown): Response {
@@ -58,19 +60,51 @@ function answer(body: Record<string, unknown>): unknown {
   };
 }
 
-/** A BFF that answers Trace inspect's runs, recording each request body. */
-function fakeBff() {
+function span(traceId: string, endpointName: string): NativeSpan {
+  return {
+    traceId, segmentId: `${traceId}-seg`, spanId: 0, parentSpanId: -1, refs: [], serviceCode: 'songs', serviceInstanceName: 'songs-1',
+    startTime: 1_700_000_000_000, endTime: 1_700_000_000_005, endpointName, type: 'Entry', peer: '', component: 'Tomcat',
+    isError: false, layer: 'Http', tags: [], logs: [], attachedEvents: [],
+  };
+}
+
+/** A native run's answer from `api`, its row carrying `spans` when given. */
+function nativeAnswer(api: 'queryTraces' | 'queryBasicTraces', spans?: NativeSpan[]) {
+  return (body: Record<string, unknown>): unknown => {
+    const id = String(body.traceId);
+    return {
+      kind: 'trace', traceSource: 'native', generatedAt: 0, resolved: { kind: 'trace', source: 'native', condition: {} },
+      native: {
+        source: 'native', api, hasNext: false, reachable: true,
+        traces: [{ key: `${id}-seg`, segmentId: `${id}-seg`, endpointNames: [`/${id}`], duration: 5, start: String(Date.now()), isError: false, traceIds: [id], ...(spans ? { spans } : {}) }],
+      },
+    };
+  };
+}
+
+/** A BFF that answers Trace inspect's runs, recording each request body and
+ *  each trace read by id. */
+function fakeBff(answerWith: (body: Record<string, unknown>) => unknown = answer) {
   const asked: Array<Record<string, unknown>> = [];
+  const readById: string[] = [];
   const fetchSpy = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const path = new URL(String(input), 'http://ui').pathname;
     if (path === '/api/explore/query') {
       const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
       asked.push(body);
-      return jsonResponse(answer(body));
+      return jsonResponse(answerWith(body));
+    }
+    if (path.startsWith('/api/trace/')) {
+      const traceId = decodeURIComponent(path.slice('/api/trace/'.length));
+      readById.push(traceId);
+      return jsonResponse({
+        generatedAt: 0, source: 'native',
+        native: { source: 'native', api: 'queryBasicTraces', traceId, spans: [span(traceId, '/read-by-id')], reachable: true },
+      });
     }
     return jsonResponse({});
   });
-  return { fetchSpy, asked };
+  return { fetchSpy, asked, readById };
 }
 
 let router: Router;
@@ -229,5 +263,32 @@ describe('Trace inspect — the Trace ID mode looks traces up by id', () => {
     await pick(w, 'Filter');
     expect(status()!.element.value).toBe('ERROR');
     expect(w.find('fieldset.iq-target').exists()).toBe(true);
+  });
+});
+
+describe('Trace inspect — opening a native trace reads it only when the list did not bring it', () => {
+  async function openFirst(w: VueWrapper): Promise<string[]> {
+    await pick(w, 'Trace ID');
+    await nativeIdInput(w).setValue('abc.1.2');
+    await run(w);
+    await w.get('.tr-row-card').trigger('click');
+    await flushPromises();
+    return w.findComponent(TraceDetailCard).props('spans').map((s: NativeSpan) => s.endpointName);
+  }
+
+  it('draws a queryTraces row from its own spans, with no read by id', async () => {
+    const bff = fakeBff(nativeAnswer('queryTraces', [span('abc.1.2', '/in-the-list')]));
+    vi.stubGlobal('fetch', bff.fetchSpy);
+
+    expect(await openFirst(await mountInspect())).toEqual(['/in-the-list']);
+    expect(bff.readById).toEqual([]);
+  });
+
+  it('reads a queryBasicTraces row by its trace id', async () => {
+    const bff = fakeBff(nativeAnswer('queryBasicTraces'));
+    vi.stubGlobal('fetch', bff.fetchSpy);
+
+    expect(await openFirst(await mountInspect())).toEqual(['/read-by-id']);
+    expect(bff.readById).toEqual(['abc.1.2']);
   });
 });
