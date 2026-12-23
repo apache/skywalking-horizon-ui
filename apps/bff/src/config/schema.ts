@@ -22,11 +22,11 @@ export { isHttpsOrLoopback, isLoopbackHostname } from '../util/loopback.js';
 import { isHttpsOrLoopback } from '../util/loopback.js';
 import { BUILTIN_ROLES, BUILTIN_LANDING_BY_ROLE } from './builtin-roles.js';
 
-// Env-var-overridable bind defaults. The Docker image sets
-// `HORIZON_SERVER_HOST=0.0.0.0` so a zero-config `docker run -p 8081:8081
-// horizon-ui:local` reaches the BFF (the YAML default `127.0.0.1` would
-// bind container-loopback and silently 502 from the host side). An
-// explicit `server.host`/`server.port` in horizon.yaml always wins.
+// Env-var-overridable bind defaults; an explicit value in horizon.yaml wins. The
+// Docker image sets `HORIZON_SERVER_HOST=0.0.0.0` because the default `127.0.0.1`
+// would bind container-loopback and silently 502 from the host side. The port
+// uses `.prefault`, not `.default`, whose value zod does not check: 0.5 rounds
+// down to port 0.
 const serverHostDefault = process.env.HORIZON_SERVER_HOST ?? '127.0.0.1';
 const serverPortDefault = (() => {
   const raw = process.env.HORIZON_SERVER_PORT;
@@ -37,8 +37,6 @@ const serverPortDefault = (() => {
 const serverSchema = z
   .object({
     host: z.string().default(serverHostDefault),
-    // `.prefault`, not `.default`: zod does not check a `.default` value, and this
-    // one comes from the environment (0.5 rounds down to port 0).
     port: z.number().int().positive().prefault(serverPortDefault),
     staticDir: z.string().optional(),
     /**
@@ -701,9 +699,8 @@ const aiSchema = z
     /** OVERRIDE the bundled starter prompts (the chat's example chips). Empty →
      *  use the shipped defaults. Each string is one starter shown to the user. */
     starters: z.array(z.string().min(1)).default([]),
-    /** Client IndexedDB conversation-history cap (MB). */
+    /** Client IndexedDB history cap (MB). `.prefault` checks the env value; 0 would mean no cap. */
     history: z
-      // `.prefault` checks the value from the environment; 0 would mean no cap.
       .object({ maxMb: z.number().int().positive().prefault(aiHistoryMaxMbDefault) })
       .strict()
       .prefault({}),
