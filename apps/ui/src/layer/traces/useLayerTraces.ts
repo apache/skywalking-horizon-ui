@@ -167,16 +167,19 @@ export function useTraceDetail(
    *  earlier). A range longer than a day must come as a window: a midpoint
    *  would search only its middle day. */
   atMs?: Ref<number | TraceLookupWindow | null>,
-  /** REPLAY: gate the on-demand detail fetch off. Captured v2 rows carry inline
-   *  spans (detail renders with no query); v1 has no offline detail — acceptable. */
+  /** REPLAY: no detail at all, fetched or cached. A captured row carries its own
+   *  spans, and a trace the capture did not read has none to show. */
   replay?: Ref<boolean>,
 ) {
+  // Dropping the id, not only the fetch: a disabled query still answers from the
+  // cache, which holds any of these traces the operator opened live.
+  const readId = computed(() => (replay?.value ? null : traceId.value));
   const rangeKey = computed(() => {
     const at = atMs?.value;
     return at == null ? null : typeof at === 'number' ? at : `${at.startMs}-${at.endMs}`;
   });
   const q = useQuery<TraceDetailResponse>({
-    queryKey: ['trace-detail', traceId, source, rangeKey],
+    queryKey: ['trace-detail', readId, source, rangeKey],
     queryFn: () => {
       const at = atMs?.value;
       const range =
@@ -189,9 +192,9 @@ export function useTraceDetail(
           : at && typeof at === 'object'
             ? { startMs: at.startMs, endMs: at.endMs, step: 'HOUR' as const }
             : undefined;
-      return bffClient.trace.detail(traceId.value!, source.value, range);
+      return bffClient.trace.detail(readId.value!, source.value, range);
     },
-    enabled: computed(() => !!traceId.value && !(replay?.value ?? false)),
+    enabled: computed(() => !!readId.value),
     staleTime: 60_000,
   });
   return {

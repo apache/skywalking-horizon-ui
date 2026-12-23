@@ -518,12 +518,13 @@ onMounted(() => {
 const railOpen = ref<boolean>(true);
 
 function selectNative(row: TraceListRow): void {
+  // The list emits a presentation row, which carries no spans. `queryTraces`
+  // embeds them on the RESPONSE, so the row's key is what finds them. Set
+  // before the trace id, which would otherwise start the detail read.
+  embeddedSpans.value = (native.value?.traces ?? []).find((t) => t.key === row.key)?.spans ?? null;
   selectedRowKey.value = row.key;
   selectedTraceIds.value = row.traceIds;
   selectedTraceId.value = row.traceIds[0] ?? null;
-  // The list emits a presentation row, which carries no spans. `queryTraces`
-  // embeds them on the RESPONSE, so the row's key is what finds them.
-  embeddedSpans.value = (native.value?.traces ?? []).find((t) => t.key === row.key)?.spans ?? null;
 }
 function closeDetail(): void {
   selectedTraceId.value = null;
@@ -535,7 +536,9 @@ function changeSelectedTraceId(id: string): void {
   embeddedSpans.value = null;
 }
 
-const traceIdRef = computed(() => selectedTraceId.value);
+// The detail is read only for a trace the list brought no spans for: a
+// `queryTraces` row already holds the whole trace.
+const traceIdRef = computed(() => (embeddedSpans.value ? null : selectedTraceId.value));
 const { nativeDetail, isFetching: detailFetching } = useTraceDetail(traceIdRef, sourceRef, undefined, replay);
 // Spans fed to the shared detail card: list-embedded (`queryTraces`)
 // when present, else the on-demand `queryTrace` fetch.
