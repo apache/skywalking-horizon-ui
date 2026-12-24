@@ -195,7 +195,7 @@
       },
       {
         "id": "search_time",
-        "title": "Temps de recherche moyen / Req (s)",
+        "title": "Temps de recherche moyen / Req (ms)",
         "expressionLabels": [
           "fetch",
           "query",

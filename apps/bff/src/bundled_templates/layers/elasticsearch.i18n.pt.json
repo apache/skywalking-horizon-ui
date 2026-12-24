@@ -200,7 +200,7 @@
       },
       {
         "id": "search_time",
-        "title": "Tempo médio de busca / requisição (s)",
+        "title": "Tempo médio de busca / requisição (ms)",
         "expressionLabels": [
           "fetch",
           "query",

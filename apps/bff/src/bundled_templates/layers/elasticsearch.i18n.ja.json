@@ -195,7 +195,7 @@
       },
       {
         "id": "search_time",
-        "title": "リクエスト単位の平均検索時間 (s)",
+        "title": "リクエスト単位の平均検索時間 (ms)",
         "expressionLabels": [
           "フェッチ",
           "クエリ",

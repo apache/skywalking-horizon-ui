@@ -106,7 +106,7 @@ For one selected index — indexing throughput, search throughput, size, and doc
 
 - **Documents** — document counts: all, primary, and deleted (`meter_elasticsearch_index_indices_docs_total`, `meter_elasticsearch_index_indices_docs_primary`, `meter_elasticsearch_index_indices_deleted_docs_primary`).
 
-- **Avg Search Time / Req (s)** — average per-request time in seconds for each search phase: fetch, query, scroll, and suggest (`meter_elasticsearch_index_search_fetch_avg_time`, `meter_elasticsearch_index_search_query_avg_time`, `meter_elasticsearch_index_search_scroll_avg_time`, `meter_elasticsearch_index_search_suggest_avg_time`).
+- **Avg Search Time / Req (ms)** — average per-request time in milliseconds for each search phase: fetch, query, scroll, and suggest (`meter_elasticsearch_index_search_fetch_avg_time`, `meter_elasticsearch_index_search_query_avg_time`, `meter_elasticsearch_index_search_scroll_avg_time`, `meter_elasticsearch_index_search_suggest_avg_time`).
 
 ## Requirements
 
