@@ -153,6 +153,12 @@ export const MESH_HEADER_SERVICES = [...MESH_SERVICES, 'UNKNOWN'];
  * stats off this one — and those are instance-scoped, one Envoy per pod.
  */
 export const MESH_DP_LAYER = 'mesh_dp';
+/**
+ * The workload whose Pod log the mesh case follows. `details` writes a line for
+ * every request; `productpage` and `reviews` write nothing after they started,
+ * which would look like a tail that shows no new line.
+ */
+export const POD_LOG_SERVICE = 'details';
 /** MESH_DP names services `<workload>.<namespace>`; bookinfo runs in default. */
 export const MESH_DP_SUFFIX = '\\.default';
 

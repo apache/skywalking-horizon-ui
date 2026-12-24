@@ -97,7 +97,7 @@ case "${STAGE}" in
     # receiver, which makes this the one place the Zipkin path runs on real
     # mesh traffic.
     #
-    # SW_QUERY_GRAPHQL_ENABLE_ON_DEMAND_POD_LOG: pod logs are read from the
+    # SW_ENABLE_ON_DEMAND_POD_LOG: pod logs are read from the
     # Kubernetes API on demand rather than from storage, and OAP ships that
     # off by default. The chart's ClusterRole already grants pods/log.
     #
@@ -120,7 +120,7 @@ case "${STAGE}" in
       --set oap.env.SW_ENVOY_METRIC_ALS_TCP_ANALYSIS=k8s-mesh \
       --set 'oap.env.K8S_SERVICE_NAME_RULE=${service.metadata.name}' \
       --set oap.env.SW_HEALTH_CHECKER=default \
-      --set oap.env.SW_QUERY_GRAPHQL_ENABLE_ON_DEMAND_POD_LOG=true \
+      --set oap.env.SW_ENABLE_ON_DEMAND_POD_LOG=true \
       --set oap.ports.zipkin-receiver=9411 \
       --set oap.ports.zipkin-query=9412 \
       --set elasticsearch.enabled=false \
