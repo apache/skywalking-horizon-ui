@@ -34,7 +34,7 @@ One JSON line per outbound request/response pair, with these fields:
 | `requestBody` / `responseBody` | Bodies as text, truncated at `maxBodyChars` with a `…[truncated, N chars total]` marker. Omitted entirely when `maxBodyChars: 0`. |
 | `error` | Present instead of `status` / response fields when the request failed at the network level (timeout, refused connection); carries the error message. |
 
-GraphQL queries are logged as POST bodies; admin REST endpoints (runtime-rule, inspect, etc.) appear as their underlying method. A trace list or a Pod log read from OAP's streaming query API is one `POST …/query/stream/traces` or `POST …/query/stream/pod-logs` entry, written when the stream ends — for a followed Pod log, about every minute: `elapsedMs` covers the whole stream, and `responseBody` starts with its first rows; a cut one ends with `…[truncated, N bytes total]`. An entry with both `status` and `error` is a stream that was cut short, and `closed by Horizon` means Horizon stopped reading it, for example because the page was left.
+GraphQL queries are logged as POST bodies; admin REST endpoints (runtime-rule, inspect, etc.) appear as their underlying method. A trace list or a Pod log read from OAP's streaming query API is one `POST …/query/stream/traces`, `POST …/query/stream/otlp-traces` or `POST …/query/stream/pod-logs` entry, written when the stream ends — for a followed Pod log, about every minute: `elapsedMs` covers the whole stream, and `responseBody` starts with its first rows; a cut one ends with `…[truncated, N bytes total]`. An entry with both `status` and `error` is a stream that was cut short, and `closed by Horizon` means Horizon stopped reading it, for example because the page was left.
 
 ## Use cases
 

@@ -119,7 +119,10 @@ export function useTraceQLSearch(input: TraceQLSearchInput) {
     rows,
     traces,
     maxDuration,
-    capped: computed(() => q.data.value?.capped ?? false),
+    cappedAt: computed(() => q.data.value?.cappedAt ?? null),
+    streamed: computed(() => q.data.value?.streamed ?? false),
+    /** Why the list broke off, or null for a list that did not. */
+    incomplete: computed(() => q.data.value?.incomplete ?? null),
     // A request that never landed is NOT a reachable source with no traces.
     // Reading only the payload's own flag turned a failed fetch into an empty
     // list, which reads as "no traces matched" — the wrong conclusion.

@@ -217,6 +217,8 @@ describe('an answer that is not a stream', () => {
     ['404 without a problem, OAP has no such route', plain(404)],
     ['404 with one, which only Pod logs have an answer for', problem(404, 'no such source')],
     ['403 from a proxy that lets only /graphql through', plain(403)],
+    ['403 from one that says so in a problem', problem(403, 'not allowed')],
+    ['405 from one that says so in a problem', problem(405, 'POST is not allowed')],
     ['200 with a page, from a proxy with a fallback', plain(200, '<html>')],
   ])('%s: GraphQL is used, and the stream is not asked for again', async (_name, h) => {
     handler = h;
@@ -228,6 +230,7 @@ describe('an answer that is not a stream', () => {
   it.each([
     ['429, OAP serves as many streams as it may', problem(429, 'too many')],
     ['502 from a proxy', plain(502)],
+    ['502 from a proxy that says so in a problem', problem(502, 'bad gateway')],
     ['413 from a proxy, for a query it finds too long', plain(413)],
   ])('%s: GraphQL is used for this request only', async (_name, h) => {
     handler = h;

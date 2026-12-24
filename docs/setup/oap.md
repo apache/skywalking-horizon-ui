@@ -37,7 +37,7 @@ oap:
 
 | URL | Hit by |
 |---|---|
-| `queryUrl` | GraphQL (`version`, `getTimeInfo`, `checkHealth`, `listLayers`, `listServices`, `getMenuItems`, `listLayerLevels`, `execExpression`, alarm queries, trace queries, log queries, topology queries, profiling queries), and OAP's streaming query API: `POST /query/stream/traces` for the native trace lists, and `POST /query/stream/pod-logs` for Pod logs. An OAP or a storage that does not offer one is asked over GraphQL instead, and Horizon tries the streaming API again every five minutes. A gateway in front of `queryUrl` that lets only `/graphql` through has the same effect. |
+| `queryUrl` | GraphQL (`version`, `getTimeInfo`, `checkHealth`, `listLayers`, `listServices`, `getMenuItems`, `listLayerLevels`, `execExpression`, alarm queries, trace queries, log queries, topology queries, profiling queries), and OAP's streaming query API: `POST /query/stream/traces` for the native trace lists, `POST /query/stream/otlp-traces` for the **OTLP Traces** list, and `POST /query/stream/pod-logs` for Pod logs. An OAP or a storage that does not offer one is asked over GraphQL instead, or for OTLP traces through the TraceQL API, and Horizon tries the streaming API again every five minutes. A gateway in front of `queryUrl` that lets only `/graphql` through has the same effect. |
 | `adminUrl` | `/debugging/config/dump`, `/runtime/rule/*`, `/dsl-debugging/*`, `/inspect/metrics`, `/inspect/entities`, `/status/alarm/*`, and — in live template mode — `/ui-management/templates*`. |
 | `zipkinUrl` | Zipkin v2 trace queries, for a layer that exposes the Zipkin trace store. |
 | `traceql.*` | TraceQL searches, tag and tag-value lookups, and trace-by-id reads, for a layer that exposes a TraceQL trace store. |

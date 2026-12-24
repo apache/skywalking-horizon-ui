@@ -192,6 +192,9 @@ export const GENAI_PROVIDER = 'openai';
 export const GENAI_MODEL = 'gpt-4.1-mini-2025-04-14';
 export const NATIVE_GENAI_CALLER = 'e2e-spring-ai';
 export const OTLP_GENAI_CALLER = 'e2e-otel-python';
+/** The layer the OTLP caller declares, see `OTEL_RESOURCE_ATTRIBUTES` in the
+ *  genai case. */
+export const OTLP_LAYER = 'otlp_general';
 export const ZIPKIN_GENAI_CALLER = 'e2e-zipkin-python';
 /** The judge's tasks, from cases/genai/ai-evaluation.yml. */
 export const GENAI_TASKS = ['Faithfulness', 'TaskCompletion'];

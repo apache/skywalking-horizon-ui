@@ -314,12 +314,14 @@ function withKnownStatus(rows: TraceListRow[]): TraceListRow[] {
  * Whether to SAY the source is down.
  *
  * The availability probe is cached for minutes and is only advisory: a query
- * that just succeeded is newer evidence than a probe that failed before the
- * source recovered, and must win. A failing query says so on its own.
+ * that was just answered is newer evidence than a probe that failed before the
+ * source recovered, and must win. So must one that was refused, whose reason is
+ * what the operator needs. And OAP can stream the OTLP list while its TraceQL
+ * API, which the probe asks, is off.
  */
 const sourceDown = computed(() => {
   if (!status.value || !status.value.configured) return false;
-  if (hasRun.value && search.reachable.value && !search.error.value) return false;
+  if (hasRun.value && search.reachable.value) return false;
   return !status.value.reachable;
 });
 const resultRows = computed(() =>
@@ -662,8 +664,8 @@ const issueText: Record<string, string> = {
         <span v-if="!search.reachable.value" class="err-chip">{{ t('unreachable') }}</span>
         <span v-if="resultRows.length" class="hint">{{ visibleRows.length }} {{ t('traces') }}</span>
         <span v-if="isPicking" class="hint">{{ t('picked from {n}', { n: resultRows.length }) }}</span>
-        <span v-if="mode !== 'traceId' && search.capped.value" class="hint">
-          {{ t('capped at {n} — narrow the query', { n: resultRows.length }) }}
+        <span v-if="mode !== 'traceId' && search.cappedAt.value !== null" class="hint">
+          {{ t('capped at {n} — narrow the query', { n: search.cappedAt.value }) }}
         </span>
         <span v-if="statusResolver.pending.value" class="hint">
           {{ t('checking {n} statuses…', { n: statusResolver.pending.value }) }}
@@ -680,7 +682,12 @@ const issueText: Record<string, string> = {
         <span v-if="mode === 'traceId' && byId.missing.value.length" class="hint err">
           {{ t('{n} not found', { n: byId.missing.value.length }) }}
         </span>
+        <code v-if="mode !== 'traceId' && search.streamed.value" class="tql-api mono">/query/stream/otlp-traces</code>
       </header>
+
+      <div v-if="mode !== 'traceId' && search.incomplete.value" class="tql-incomplete">
+        {{ t('OAP stopped before the end, so traces may be missing.') }} {{ search.incomplete.value }}
+      </div>
 
       <div v-if="status && !status.configured" class="tql-empty">
         {{ t('No TraceQL URL is configured for this source. Set oap.traceql in horizon.yaml.') }}
@@ -922,6 +929,8 @@ const issueText: Record<string, string> = {
   flex: 0 0 auto;
 }
 .tql-list-head h4 { margin: 0; font-size: 12px; font-weight: 600; }
+.tql-api { margin-left: auto; font-size: 10.5px; color: var(--sw-fg-3); }
+.tql-incomplete { padding: 7px 12px; font-size: 11px; color: var(--sw-err); border-bottom: 1px solid var(--sw-line); }
 .err-chip {
   font-size: 10px;
   color: var(--sw-err);

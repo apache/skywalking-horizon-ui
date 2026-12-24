@@ -19,16 +19,17 @@
  * OAP's streaming query API: `POST <queryUrl>/query/stream/<source>`, answered
  * as NDJSON while the storage — or, for Pod logs, Kubernetes — finds the rows.
  *
- * It is an alternative to a GraphQL query, never the only way to read
- * something: an OAP before 11.2.0 does not have it, and a storage may not be
- * able to stream. So opening a stream has three outcomes the caller must tell
- * apart, and a fourth it gets as an exception:
+ * It is an alternative to another OAP query — GraphQL, or the TraceQL search
+ * for OTLP traces — never the only way to read something: an OAP before 11.2.0
+ * does not have it, and a storage may not be able to stream. So opening a
+ * stream has three outcomes the caller must tell apart, and a fourth it gets as
+ * an exception:
  *
  *   - `open`: read the batches.
- *   - `unavailable`: nothing was read and nothing is wrong. Ask GraphQL.
+ *   - `unavailable`: nothing was read and nothing is wrong. Ask the other query.
  *   - `refused`: OAP understood the query and this IS its answer — a bad
- *     condition, a Pod that is gone, a storage that failed. GraphQL would give
- *     the same, so `detail` goes to the screen.
+ *     condition, a Pod that is gone, a storage that failed. The other query
+ *     would give the same, so `detail` goes to the screen.
  *   - thrown: OAP was not reached, or sent nothing within `timeoutMs`.
  *
  * A result is complete only when a batch carries `completion`. Everything else
@@ -41,7 +42,7 @@ import type { FetchLike } from '@skywalking-horizon-ui/api-client';
 import { basicAuthHeader, type GraphqlOptions } from './graphql.js';
 import { wireFetchStream } from './wire-log.js';
 
-export type StreamSource = 'traces' | 'pod-logs';
+export type StreamSource = 'traces' | 'otlp-traces' | 'pod-logs';
 
 /** `LIMIT_REACHED`: a next page exists. `SOURCE_ENDED` and `TIME_LIMIT` end a
  *  stream that follows: the container stopped, or OAP's `maxFollowTime`. */
@@ -53,6 +54,9 @@ export interface StreamHeader {
   /** The longest silence OAP keeps after the header before it sends a
    *  `progress` line. Absent from an OAP that does not say. */
   progressIntervalMs?: number;
+  /** The window OAP read, in milliseconds, its end exclusive. Absent for a
+   *  stream that follows. */
+  retrievedTimeRange?: { startTime: number; endTime: number };
 }
 
 /** What one read from the connection held. `rows` is empty for a sign of life. */
@@ -68,11 +72,17 @@ export type StreamAnswer<Row> =
       /** How long the stream may say nothing before it is taken for dead. */
       silenceMs: number;
       batches: AsyncGenerator<StreamBatch<Row>, void>;
+      /** Ends a stream whose batches are not read after all. */
+      close: () => void;
     }
   | { kind: 'unavailable' }
   | { kind: 'refused'; status: number; detail: string };
 
-const ROW_EVENT: Record<StreamSource, string> = { traces: 'trace', 'pod-logs': 'log' };
+const ROW_EVENT: Record<StreamSource, string> = {
+  traces: 'trace',
+  'otlp-traces': 'otlpTrace',
+  'pod-logs': 'log',
+};
 
 /** An OAP that does not say its `progressInterval` may be set above the
  *  default of 10 seconds, so its silence is judged as if it were 30. */
@@ -122,9 +132,10 @@ async function readProblem(res: Response): Promise<Problem | null> {
  */
 function verdictOf(source: StreamSource, status: number, problem: Problem | null): 'absent' | 'notNow' | 'answer' {
   if (status === 501) return 'absent';
-  if (status === 429) return 'notNow';
-  // For Pod logs a 404 problem is an answer: no such Pod, or no such container.
-  if (problem) return source === 'traces' && status === 404 ? 'absent' : 'answer';
+  // These are OAP's own, about the query. For Pod logs a 404 is one too: no
+  // such Pod, or no such container. A gateway may send problems as well.
+  const aboutQuery = status === 400 || status === 500 || status === 503 || (status === 404 && source === 'pod-logs');
+  if (problem && aboutQuery) return 'answer';
   return status === 403 || status === 404 || status === 405 ? 'absent' : 'notNow';
 }
 
@@ -242,9 +253,10 @@ export async function openOapStream<Row>(
       ...(typeof opening.header?.progressIntervalMs === 'number'
         ? { progressIntervalMs: opening.header.progressIntervalMs }
         : {}),
+      ...(opening.header?.retrievedTimeRange ? { retrievedTimeRange: opening.header.retrievedTimeRange } : {}),
     };
     silenceMs = Math.max(MIN_SILENCE_MS, 3 * (header.progressIntervalMs ?? ASSUMED_PROGRESS_INTERVAL_MS));
-    return { kind: 'open', header, silenceMs, batches: batchesOf<Row>(source, rest, lines, controller, close) };
+    return { kind: 'open', header, silenceMs, batches: batchesOf<Row>(source, rest, lines, controller, close), close };
   };
 
   try {

@@ -50,10 +50,17 @@ export interface TraceQLTraceRow {
 export interface TraceQLTraceListResponse {
   ds: TraceQLDatasource;
   traces: TraceQLTraceRow[];
-  /** The query returned as many rows as it asked for, so there may be more.
-   *  This API has no paging, so the only remedy is a narrower query. */
-  capped: boolean;
+  /** The limit the query stopped at, when there may be more. This API has no
+   *  paging, so the only remedy is a narrower query. A streamed list can hold
+   *  fewer rows than this: OAP leaves out a trace whose spans match the
+   *  expression only together, and still counts it. */
+  cappedAt?: number;
   reachable: boolean;
+  /** The list came from OAP's streaming query API. */
+  streamed?: boolean;
+  /** Why the list is not complete: OAP or its storage failed after the traces
+   *  here had arrived. */
+  incomplete?: string;
   /** OAP's own message for a refused expression, verbatim. */
   error?: string;
 }

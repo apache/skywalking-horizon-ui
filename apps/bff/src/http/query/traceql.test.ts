@@ -479,8 +479,8 @@ describe('the routes', () => {
       })),
     });
     const { app, sid } = await build(async () => json(rows(3)), { nativeUrl: NATIVE_URL });
-    expect(await get(app, sid, '/api/traceql/native/search?startMs=1&endMs=2&limit=3')).toMatchObject({ capped: true });
-    expect(await get(app, sid, '/api/traceql/native/search?startMs=1&endMs=2&limit=4')).toMatchObject({ capped: false });
+    expect(await get(app, sid, '/api/traceql/native/search?startMs=1&endMs=2&limit=3')).toMatchObject({ cappedAt: 3 });
+    expect(await get(app, sid, '/api/traceql/native/search?startMs=1&endMs=2&limit=4')).not.toHaveProperty('cappedAt');
   });
 
   it('refuses a datasource it does not serve', async () => {
