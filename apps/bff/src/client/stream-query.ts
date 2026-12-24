@@ -132,9 +132,10 @@ async function readProblem(res: Response): Promise<Problem | null> {
  */
 function verdictOf(source: StreamSource, status: number, problem: Problem | null): 'absent' | 'notNow' | 'answer' {
   if (status === 501) return 'absent';
-  if (status === 429) return 'notNow';
-  // For Pod logs a 404 problem is an answer: no such Pod, or no such container.
-  if (problem) return source !== 'pod-logs' && status === 404 ? 'absent' : 'answer';
+  // These are OAP's own, about the query. For Pod logs a 404 is one too: no
+  // such Pod, or no such container. A gateway may send problems as well.
+  const aboutQuery = status === 400 || status === 500 || status === 503 || (status === 404 && source === 'pod-logs');
+  if (problem && aboutQuery) return 'answer';
   return status === 403 || status === 404 || status === 405 ? 'absent' : 'notNow';
 }
 

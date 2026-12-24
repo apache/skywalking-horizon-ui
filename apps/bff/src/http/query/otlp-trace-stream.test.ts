@@ -293,9 +293,17 @@ describe('an OAP or a storage that does not', () => {
     expect(ended).toBe(true);
   });
 
-  it('is asked with the search when the query port does not answer, for that has another one', async () => {
-    const get = await build(() => { throw new TypeError('fetch failed'); }, [{ errors: 1 }]);
-    expect(await get(search())).toMatchObject({ reachable: true, traces: [{ traceId: ID }] });
+  it.each([
+    ['OAP refuses the window, for its clock skipped that hour', problem(400, 'condition.queryDuration is not valid: Cannot parse "2026-03-08 021500"')],
+    ['OAP does not say which window it read', streamOf(line({ header: { source: 'otlp-traces' } }), row({ id: 'c'.repeat(32) }), trailer('EXHAUSTED'))],
+    ['a gateway lets no stream through', problem(403, 'not allowed')],
+    ['the query port cannot be reached, for the search has another one', (): Response => { throw new TypeError('fetch failed'); }],
+  ])('is asked with the search when %s', async (_name, stream) => {
+    const get = await build(stream, [{ errors: 1 }]);
+    const list = await get(search());
+    expect(list).toMatchObject({ reachable: true, traces: [{ traceId: ID, isError: true }] });
+    expect(list).not.toHaveProperty('streamed');
+    expect(list).not.toHaveProperty('error');
   });
 
   it.each(['native', 'zipkin'])('does not concern the %s datasource', async (ds) => {

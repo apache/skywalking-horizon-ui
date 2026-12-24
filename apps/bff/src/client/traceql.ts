@@ -387,6 +387,9 @@ export interface StreamedOtlpTraces {
   incomplete?: string;
 }
 
+/** How OAP begins its reason when it is the expression it refuses. */
+const EXPRESSION_REFUSED = 'condition.query is not supported';
+
 /**
  * The OTLP trace list from OAP's streaming query API, or null when the search
  * has to be asked. The rows are those of `/otlp/api/search`, and their
@@ -421,16 +424,24 @@ export async function streamOtlpTraces(
       },
     });
   } catch (err) {
-    // `fetch` found no connection. The search has another port.
+    // `fetch` found no connection. The search has another port. A timeout is
+    // not that: OAP is silent until its storage answers, and the search, which
+    // collects the whole result first, would only be slower.
     if (err instanceof TypeError && !opts.signal?.aborted) return null;
     throw err;
   }
   if (answer.kind === 'unavailable') return null;
-  if (answer.kind === 'refused') throw new TraceQLHttpError(answer.status, answer.detail, answer.detail);
+  if (answer.kind === 'refused') {
+    // Any other 400 is about what Horizon made of the query, and the search is
+    // asked in another way.
+    if (answer.status === 400 && !answer.detail.startsWith(EXPRESSION_REFUSED)) return null;
+    throw new TraceQLHttpError(answer.status, answer.detail, answer.detail);
+  }
   // The offset is OAP's of today, and the window may be from before its clock
-  // was changed for the summer or the winter. The search takes UNIX seconds.
+  // was changed for the summer or the winter: OAP then reads another hour, or
+  // refuses one that its clock skipped. The search takes UNIX seconds.
   const read = answer.header.retrievedTimeRange;
-  if (read && (read.startTime !== toSeconds(query.startMs) * 1000 || read.endTime !== (toSeconds(query.endMs) + 1) * 1000)) {
+  if (read?.startTime !== toSeconds(query.startMs) * 1000 || read.endTime !== (toSeconds(query.endMs) + 1) * 1000) {
     answer.close();
     return null;
   }
