@@ -316,21 +316,40 @@ describe('Trace inspect — a list OAP stopped before the end', () => {
 });
 
 describe('Trace inspect — a query nobody waits for', () => {
-  it('is cancelled when the page is left', async () => {
+  /** Runs a native query that BFF answers only when told to. */
+  async function runPending() {
     let signal: AbortSignal | null | undefined;
+    let answerIt: (res: Response) => void = () => {};
     vi.stubGlobal('fetch', vi.fn((input: string | URL | Request, init?: RequestInit) => {
       if (new URL(String(input), 'http://ui').pathname !== '/api/explore/query') return Promise.resolve(jsonResponse({}));
       signal = init?.signal;
-      return new Promise<Response>(() => undefined);
+      return new Promise<Response>((resolve) => { answerIt = resolve; });
     }));
     const w = await mountInspect();
     await pick(w, 'Trace ID');
     await nativeIdInput(w).setValue('abc.1.2');
     await run(w);
     expect(signal?.aborted).toBe(false);
+    return { w, signal: signal!, answerIt };
+  }
 
+  it('is cancelled when the page is left', async () => {
+    const { w, signal } = await runPending();
     w.unmount();
     wrapper = null;
-    expect(signal?.aborted).toBe(true);
+    expect(signal.aborted).toBe(true);
+  });
+
+  it('is cancelled when the source is switched, and its answer is not shown under the other one', async () => {
+    const { w, signal, answerIt } = await runPending();
+    await pick(w, 'Zipkin');
+    expect(signal.aborted).toBe(true);
+
+    const late = nativeAnswer('queryTraces', [span('abc.1.2', '/late')])({ traceId: 'abc.1.2' }) as { native: object };
+    answerIt(jsonResponse({ ...late, native: { ...late.native, incomplete: 'storage is gone' } }));
+    await flushPromises();
+    expect(w.find('.iq-incomplete').exists()).toBe(false);
+    expect(w.find('.tr-row-card').exists()).toBe(false);
+    expect(w.find('.iq-err').exists()).toBe(false);
   });
 });

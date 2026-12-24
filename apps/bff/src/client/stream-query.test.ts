@@ -187,6 +187,11 @@ describe('a stream that does not reach its trailer', () => {
     expect(broken.failure).toBeTruthy();
   });
 
+  it('hands over the rows that came with a broken line, then fails', async () => {
+    handler = (_req, res) => ndjson(res).end(`${HEADER}${row('a')}oops\n${row('b')}${TRAILER}`);
+    expect(await readAll(await open())).toEqual({ ids: ['a'], completion: undefined, failure: 'OAP sent a line that is not JSON: oops' });
+  });
+
   it('fails when OAP falls silent for longer than it said it would', async () => {
     handler = (_req, res) => { ndjson(res).write(HEADER + row('a')); };
     const answer = opened(await open());

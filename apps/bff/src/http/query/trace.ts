@@ -290,13 +290,14 @@ function buildTraceCondition(
   };
 }
 
-/** The list row of a whole trace, from its spans. */
-export function wholeTraceRow(spans: NativeSpan[]): NativeTraceListRow {
+/** The list row of a whole trace, from its spans. The stream names the trace
+ *  itself, also one it found no spans for; `queryTraces` does not. */
+export function wholeTraceRow(spans: NativeSpan[], traceId?: string): NativeTraceListRow {
   // The spans are flat across all segments; every segment's entry span
   // has parentSpanId === -1, so match the global root by its empty refs —
   // else a downstream callee can win.
   const root = spans.find((s) => s.parentSpanId === -1 && s.refs.length === 0) ?? spans[0];
-  const ids = Array.from(new Set(spans.map((s) => s.traceId)));
+  const ids = Array.from(new Set([...(traceId ? [traceId] : []), ...spans.map((s) => s.traceId)]));
   return {
     key: root?.segmentId ?? ids[0] ?? '',
     segmentId: root?.segmentId ?? '',
@@ -356,9 +357,9 @@ async function readStreamedTraces(
   }
   const isWholeResult = paging.pageNum === 1 && completion === 'EXHAUSTED';
   const mayGoOn = answer.header.idsMayRepeat && !isWholeResult;
-  const traces = [...found.values()].map(({ spans, isJoined }) => {
-    const row = wholeTraceRow(spans);
-    if (isJoined || mayGoOn) delete row.spans;
+  const traces = [...found].map(([traceId, { spans, isJoined }]) => {
+    const row = wholeTraceRow(spans, traceId);
+    if (isJoined || mayGoOn || spans.length === 0) delete row.spans;
     return row;
   });
   return { traces, hasNext: completion === 'LIMIT_REACHED', ...(incomplete ? { incomplete } : {}) };

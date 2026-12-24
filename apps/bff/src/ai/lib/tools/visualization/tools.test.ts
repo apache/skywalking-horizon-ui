@@ -421,7 +421,7 @@ describe('show_traces', () => {
   const callee = { ...span, segmentId: 's2', refs: [{ traceId: 't1' }], startTime: 2, endTime: 4, endpointName: '/b', isError: true };
 
   /** Draws the traces of an OAP whose stream answers with `lines`. */
-  async function draw(...lines: unknown[]) {
+  async function draw(byId: unknown[], ...lines: unknown[]) {
     forgetStreamAvailability();
     const readById = vi.fn();
     const emitTraces = vi.fn();
@@ -430,7 +430,7 @@ describe('show_traces', () => {
         return new Response(lines.map((l) => `${JSON.stringify(l)}\n`).join(''), { headers: { 'content-type': 'application/x-ndjson' } });
       }
       readById((JSON.parse(String(init?.body)) as { variables: unknown }).variables);
-      return Response.json({ data: { trace: { spans: [span, callee] } } });
+      return Response.json({ data: { trace: { spans: byId } } });
     };
     const { ctx } = mockCtx();
     Object.assign(ctx, {
@@ -446,7 +446,7 @@ describe('show_traces', () => {
 
   it('captures the spans the list brought, and says when the list is not complete', async () => {
     const whole = { header: { idsMayRepeat: false } };
-    const cut = await draw(whole, { trace: { traceId: 't1', spans: [span] } }, { error: { status: 500, detail: 'storage is gone' } });
+    const cut = await draw([], whole, { trace: { traceId: 't1', spans: [span] } }, { error: { status: 500, detail: 'storage is gone' } });
     expect(cut.traces.map((t) => t.spans?.length)).toEqual([1]);
     expect(cut.readById).not.toHaveBeenCalled();
     expect(cut.said).toContain('The list is incomplete: OAP stopped before the end (storage is gone).');
@@ -454,10 +454,16 @@ describe('show_traces', () => {
 
   it('reads a trace that may lie in two storage stages, and sums up its row from all of it', async () => {
     const twoStages = { header: { idsMayRepeat: true } };
-    const drawn = await draw(twoStages, { trace: { traceId: 't1', spans: [callee] } }, { trailer: { rows: 1, completion: 'LIMIT_REACHED' } });
+    const drawn = await draw([span, callee], twoStages, { trace: { traceId: 't1', spans: [callee] } }, { trailer: { rows: 1, completion: 'LIMIT_REACHED' } });
     expect(drawn.readById).toHaveBeenCalledTimes(1);
     expect(drawn.traces).toMatchObject([{ endpointNames: ['/a'], duration: 4, isError: true, spans: [span, callee] }]);
     expect(drawn.said).not.toContain('incomplete');
+  });
+
+  it('leaves a trace it could not read without spans, rather than with none', async () => {
+    const drawn = await draw([], { header: { idsMayRepeat: true } }, { trace: { traceId: 't1', spans: [callee] } }, { trailer: { rows: 1, completion: 'LIMIT_REACHED' } });
+    expect(drawn.readById).toHaveBeenCalledTimes(1);
+    expect(drawn.traces[0]).not.toHaveProperty('spans');
   });
 });
 

@@ -979,9 +979,9 @@ export function visualizationTools(ctx: ToolContext): StructuredToolInterface[] 
           spans = await fetchNativeTraceSpans(ctx.opts, tid);
           spansByTrace.set(tid, spans);
         }
-        // Without the spans, a v2 row was summed up from a part of the trace.
-        if (native.api === 'queryTraces' && spans.length > 0) Object.assign(t, wholeTraceRow(spans));
-        else t.spans = spans;
+        // Without its spans, a v2 row was summed up from a part of the trace.
+        if (native.api !== 'queryTraces') t.spans = spans;
+        else if (spans.length > 0) Object.assign(t, wholeTraceRow(spans));
       }
       const replayData: TraceListResponse = { generatedAt: Date.now(), source: 'native', native };
       ctx.emitTraces({

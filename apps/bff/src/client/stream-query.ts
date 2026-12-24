@@ -266,15 +266,23 @@ async function* batchesOf<Row>(
   try {
     for (let pending: string[] = first; ; ) {
       const batch: StreamBatch<Row> = { rows: [] };
-      let failure: Problem | null = null;
-      for (const line of pending) {
-        if (!line) continue;
-        // One member per line, named after the event. Unknown ones are to be
-        // ignored: OAP may add some.
-        const event = parseLine(line);
-        if (rowEvent in event) batch.rows.push(event[rowEvent] as Row);
-        else if ('trailer' in event) batch.completion = (event.trailer as { completion: StreamCompletion }).completion;
-        else if ('error' in event) failure = event.error as Problem;
+      let failure: Error | null = null;
+      try {
+        for (const line of pending) {
+          if (!line) continue;
+          // One member per line, named after the event. Unknown ones are to be
+          // ignored: OAP may add some.
+          const event = parseLine(line);
+          if (rowEvent in event) batch.rows.push(event[rowEvent] as Row);
+          else if ('trailer' in event) batch.completion = (event.trailer as { completion: StreamCompletion }).completion;
+          else if ('error' in event) {
+            const problem = event.error as Problem;
+            failure = new Error(problemText(problem, problem.status ?? 500));
+          }
+        }
+      } catch (err) {
+        // The rows before a broken line are as good as those of an earlier read.
+        failure = err as Error;
       }
       const quiet = batch.rows.length === 0 && !batch.completion;
       // A failure is not a sign of life, and neither is reading nothing.
@@ -285,7 +293,7 @@ async function* batchesOf<Row>(
         await within(DRAIN_MS, controller, lines.next()).catch(() => undefined);
         return;
       }
-      if (failure) throw new Error(problemText(failure, failure.status ?? 500));
+      if (failure) throw failure;
       const next = await lines.next();
       if (next.done) throw new Error('OAP closed the stream before the end of the result');
       pending = next.value;

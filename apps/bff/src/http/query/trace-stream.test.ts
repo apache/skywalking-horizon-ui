@@ -148,6 +148,14 @@ describe('a storage that streams traces', () => {
   });
 });
 
+describe('a trace the stream found no spans for', () => {
+  it('is listed by its id, and read by it when opened', async () => {
+    const native = await list(fakeOap(streamOf(header(), trace('t1'), trailer('EXHAUSTED'))));
+    expect(native.traces).toMatchObject([{ key: 't1', traceIds: ['t1'] }]);
+    expect(native.traces[0]).not.toHaveProperty('spans');
+  });
+});
+
 describe('a stream that fails', () => {
   const broken = line({ error: { title: 'x', status: 500, detail: 'storage is gone' } });
 

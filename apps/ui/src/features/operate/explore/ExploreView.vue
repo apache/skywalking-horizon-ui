@@ -253,6 +253,11 @@ function currentEntity(): ExploreEntity | null {
   };
 }
 
+// The run that is out, one at a time: Run query is disabled until it ends.
+// Aborted when nobody waits for it any more.
+let inFlight: AbortController | null = null;
+onUnmounted(() => inFlight?.abort());
+
 // ── zipkin entity (raw service universe — no layer, no id) ────────────
 const zipkinService = ref<string>('');
 const zipkinRemote = ref<string>('');
@@ -260,6 +265,7 @@ const zipkinSpan = ref<string>('');
 // Switching the source resets the result, the detail and any trace id: the
 // two stores' ids are different things.
 watch(traceSource, () => {
+  inFlight?.abort();
   cond.traceId = '';
   zipkinTraceIds.value = [];
   missingTraceIds.value = [];
@@ -472,10 +478,6 @@ function buildZipkinRequest(): ExploreRequest | string {
   };
 }
 
-// One run at a time: Run query is disabled while one is out.
-let inFlight: AbortController | null = null;
-onUnmounted(() => inFlight?.abort());
-
 async function runQuery(): Promise<void> {
   // An id typed but not yet locked in with Enter is part of the lookup too; one
   // the field refused stops the run, with the reason under the field.
@@ -512,9 +514,10 @@ async function runQuery(): Promise<void> {
         ? { endTs: w.endMs, lookback: w.endMs - w.startMs }
         : { endTs: Date.now(), lookback: (w.windowMinutes ?? 30) * 60_000 };
   }
+  const { signal } = (inFlight = new AbortController());
   try {
-    inFlight = new AbortController();
-    const res = await bffClient.explore.query(req, inFlight.signal);
+    const res = await bffClient.explore.query(req, signal);
+    if (signal.aborted) return;
     if (res.kind === 'trace' && res.traceSource === 'native') {
       native.value = res.native;
       zipkinRows.value = [];
@@ -530,6 +533,7 @@ async function runQuery(): Promise<void> {
       if (!res.zipkin.reachable) errorMsg.value = res.zipkin.error ?? t('OAP unreachable');
     }
   } catch (e) {
+    if (signal.aborted) return;
     errorMsg.value = e instanceof Error ? e.message : String(e);
     native.value = null;
     zipkinRows.value = [];
