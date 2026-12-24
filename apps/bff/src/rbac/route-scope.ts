@@ -146,6 +146,7 @@ export const ROUTE_SCOPE: Record<string, ScopeRule> = {
   'GET /api/trace/:traceId/logs': { handler: 'keeps only the rows of services the caller may read' },
   'GET /api/layer/:key/pod-logs/containers': { layer: true, ids: [{ childId: q('instance') }], requireService: true },
   'POST /api/layer/:key/pod-logs': { layer: true, ids: [{ childId: b('serviceInstanceId') }], requireService: true },
+  'POST /api/layer/:key/pod-logs/follow': { layer: true, ids: [{ childId: b('serviceInstanceId') }], requireService: true },
   // A record is one call from an application service to a GenAI provider.
   // Each condition follows its own layer's grant: a provider or caller named
   // must be readable, and one left unselected needs its whole side.

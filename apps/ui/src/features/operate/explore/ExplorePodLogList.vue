@@ -18,22 +18,44 @@
   Kubernetes Pod logs result pane for Log inspect — a read-only dense pane
   of on-demand log lines (timestamp + content), matching the per-layer Pod
   Logs look. OAP's errorReason (feature disabled / stale pod) shows as a
-  hint, not a blank pane. Owns its own empty / loading / error states +
-  `.pl-*` CSS.
+  hint above whatever lines were read before it, not as a blank pane. Owns
+  its own empty / loading / error states + `.pl-*` CSS.
 -->
 <script setup lang="ts">
+import { nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { PodLogLine } from '@/api/scopes/log';
 
 const props = defineProps<{
   rows: PodLogLine[];
+  /** Older lines let go to make room for `rows`. */
+  dropped: number;
   hasQueried: boolean;
+  /** An answer is on its way. */
   running: boolean;
+  /** The log is being followed, so an empty pane waits for the container. */
+  waiting: boolean;
+  /** The container stopped while it was followed. */
+  ended: boolean;
   errorMsg: string | null;
   podErrorReason: string | null;
 }>();
 
 const { t } = useI18n();
+
+/** How near the end still counts as reading the newest line, in pixels. */
+const AT_END_PX = 40;
+const scroller = ref<HTMLElement | null>(null);
+
+// Runs before the new rows are drawn, which is when "was at the end" can still
+// be asked. An operator who scrolled up to read is left where they are.
+watch(() => props.rows, async () => {
+  const el = scroller.value;
+  const atEnd = !el || el.scrollTop + el.clientHeight >= el.scrollHeight - AT_END_PX;
+  if (!atEnd) return;
+  await nextTick();
+  scroller.value?.scrollTo({ top: scroller.value.scrollHeight });
+});
 
 /** Pod log line timestamp (ms epoch from the BFF) → HH:MM:SS, browser-local. */
 function fmtPodTime(ts: number | null): string {
@@ -46,23 +68,29 @@ function fmtPodTime(ts: number | null): string {
 
 <template>
   <div class="iq-result">
-    <div v-if="!props.hasQueried" class="iq-empty">{{ t('Pick a pod and a container, then run a query.') }}</div>
-    <div v-else-if="props.running && props.rows.length === 0" class="iq-empty">{{ t('Reading data…') }}</div>
-    <div v-else-if="props.errorMsg" class="iq-err">{{ props.errorMsg }}</div>
-    <div v-else-if="props.podErrorReason" class="iq-pod-banner">
+    <div v-if="props.podErrorReason" class="iq-pod-banner">
       <strong>{{ t('Logs unavailable:') }}</strong> {{ props.podErrorReason }}
       <span class="dim">{{ t('— pick a currently-running pod, or check that on-demand pod logs are enabled on OAP.') }}</span>
     </div>
-    <div v-else-if="props.rows.length === 0" class="iq-empty">{{ t('No logs in this window.') }}</div>
+    <div v-else-if="props.errorMsg" class="iq-err">{{ props.errorMsg }}</div>
+    <div v-else-if="props.ended" class="iq-pod-banner">{{ t('The container stopped. Press Start to tail it again.') }}</div>
+
+    <template v-if="props.rows.length === 0">
+      <div v-if="!props.hasQueried" class="iq-empty">{{ t('Pick a pod and a container, then run a query.') }}</div>
+      <div v-else-if="props.running" class="iq-empty">{{ t('Reading data…') }}</div>
+      <div v-else-if="props.waiting" class="iq-empty">{{ t('Waiting for the container to write a line…') }}</div>
+      <div v-else-if="!props.errorMsg && !props.podErrorReason" class="iq-empty">{{ t('No logs in this window.') }}</div>
+    </template>
 
     <article v-else class="iq-list-card sw-card">
       <header class="iq-list-head">
         <h4>{{ t('Kubernetes Pod logs') }}</h4>
-        <span class="hint">{{ props.rows.length }} {{ t('lines') }}</span>
+        <span class="hint">{{ props.rows.length }} {{ t('lines') }}<template v-if="props.dropped > 0"> · {{ t('{n} older lines not kept', { n: props.dropped }) }}</template></span>
       </header>
-      <div class="iq-stream-scroll">
+      <div ref="scroller" class="iq-stream-scroll">
         <div class="pl-stream">
-          <div v-for="(l, idx) in props.rows" :key="`pl-${idx}`" class="pl-row">
+          <!-- A line keeps its key while older ones are let go above it. -->
+          <div v-for="(l, idx) in props.rows" :key="props.dropped + idx" v-memo="[l]" class="pl-row">
             <span class="pl-time mono dim">{{ fmtPodTime(l.timestamp) }}</span>
             <span class="pl-content mono">{{ l.content }}</span>
           </div>

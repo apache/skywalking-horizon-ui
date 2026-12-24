@@ -3814,5 +3814,10 @@
   "represents": "steht für",
   "A capture is running on {tabs}. Leaving the Live debugger stops reading it; it runs on in OAP until its retention ends, and Capture history can resume it. Leave?": "Auf {tabs} läuft eine Aufzeichnung. Wenn Sie den Live-Debugger verlassen, wird sie nicht mehr gelesen; sie läuft in OAP weiter, bis ihre Aufbewahrung endet, und der Aufzeichnungsverlauf kann sie fortsetzen. Verlassen?",
   "not registered: {why}": "nicht registriert: {why}",
+  "Press Start to tail the logs.": "Drücke Start, um die Logs live zu verfolgen.",
+  "Waiting for the container to write a line…": "Warten, bis der Container eine Zeile schreibt…",
+  "The container stopped. Press Start to tail it again.": "Der Container wurde beendet. Drücke Start, um ihn erneut zu verfolgen.",
+  "{n} older lines not kept": "{n} ältere Zeilen nicht behalten",
+  "The connection closed before the log ended.": "Die Verbindung wurde geschlossen, bevor das Log zu Ende war.",
   "OAP stopped before the end, so traces may be missing.": "OAP hat vor dem Ende abgebrochen, daher können Traces fehlen."
 }

@@ -552,3 +552,5 @@ export {
   attrPredicatesPass,
   type InstanceAttributePredicate,
 } from './instance-filter.js';
+
+export type { PodLogLine, PodLogFollowEvent, PodLogFollowRefusal } from './pod-log.js';

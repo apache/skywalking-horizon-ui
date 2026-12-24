@@ -3814,5 +3814,10 @@
   "represents": "を表す",
   "A capture is running on {tabs}. Leaving the Live debugger stops reading it; it runs on in OAP until its retention ends, and Capture history can resume it. Leave?": "{tabs} でキャプチャが実行中です。ライブデバッガーを離れると読み取りが止まります。保持期間が終わるまで OAP で動き続け、キャプチャ履歴から再開できます。離れますか？",
   "not registered: {why}": "未登録: {why}",
+  "Press Start to tail the logs.": "「開始」を押すとログをライブで追尾します。",
+  "Waiting for the container to write a line…": "コンテナがログを出力するのを待っています…",
+  "The container stopped. Press Start to tail it again.": "コンテナが停止しました。「開始」を押すと再び追尾します。",
+  "{n} older lines not kept": "古い {n} 行は保持していません",
+  "The connection closed before the log ended.": "ログが終わる前に接続が閉じられました。",
   "OAP stopped before the end, so traces may be missing.": "OAP が途中で停止したため、トレースが欠けている可能性があります。"
 }

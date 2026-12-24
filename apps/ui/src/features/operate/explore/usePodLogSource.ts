@@ -43,12 +43,16 @@ import type { useLayers } from '@/shell/useLayers';
 
 type AvailableLayers = ReturnType<typeof useLayers>['availableLayers'];
 
-export interface PodLogRequestSnapshot {
-  generation: number;
+/** One container's log under the current conditions, as the routes take it. */
+export interface PodLogTarget {
   layer: string;
+  body: PodLogsRequest;
+}
+
+export interface PodLogRequestSnapshot extends PodLogTarget {
+  generation: number;
   serviceArg: string;
   intervalSeconds: number;
-  body: PodLogsRequest;
 }
 
 export interface PodLogSourceDeps {
@@ -172,22 +176,15 @@ export function usePodLogSource(deps: PodLogSourceDeps) {
     podEntityMode.value === 'pick' ? pickLayer.value : (podLayers.value[0]?.key ?? ''),
   );
 
-  /** Capture every input for one pod-log request and serialize polling for
-   *  that exact input generation. A re-target creates a new generation, so
-   *  it can run immediately while an orphaned old request winds down. */
-  function beginPodLogRequest(): PodLogRequestSnapshot | null {
+  /** What to read under the conditions as they are now, or null while no
+   *  container is picked. */
+  function podLogTarget(): PodLogTarget | null {
     const layer = podFetchLayer.value;
     const serviceInstanceId = pickInstanceId.value;
     const container = podContainer.value;
     if (logSource.value !== 'pods' || !layer || !serviceInstanceId || !container) return null;
-    const generation = podLogRequestGeneration;
-    if (activePodLogRequestGeneration === generation) return null;
-    activePodLogRequestGeneration = generation;
     return {
-      generation,
       layer,
-      serviceArg: podServiceArg.value,
-      intervalSeconds: podIntervalSeconds.value,
       body: {
         serviceInstanceId,
         container,
@@ -196,6 +193,18 @@ export function usePodLogSource(deps: PodLogSourceDeps) {
         ...(podExcludes.value.length > 0 ? { excludingKeywordsOfContent: [...podExcludes.value] } : {}),
       },
     };
+  }
+
+  /** Capture every input for one pod-log request and serialize polling for
+   *  that exact input generation. A re-target creates a new generation, so
+   *  it can run immediately while an orphaned old request winds down. */
+  function beginPodLogRequest(): PodLogRequestSnapshot | null {
+    const target = podLogTarget();
+    if (!target) return null;
+    const generation = podLogRequestGeneration;
+    if (activePodLogRequestGeneration === generation) return null;
+    activePodLogRequestGeneration = generation;
+    return { ...target, generation, serviceArg: podServiceArg.value, intervalSeconds: podIntervalSeconds.value };
   }
 
   function isPodLogRequestCurrent(request: PodLogRequestSnapshot): boolean {
@@ -425,6 +434,7 @@ export function usePodLogSource(deps: PodLogSourceDeps) {
     podContainerOptions,
     podInstanceOptions,
     podInstanceSel,
+    podLogTarget,
     beginPodLogRequest,
     isPodLogRequestCurrent,
     finishPodLogRequest,

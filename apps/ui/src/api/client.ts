@@ -888,6 +888,23 @@ export class BffClient {
      */
     signal?: AbortSignal,
   ): Promise<T> {
+    const res = await this.response(method, path, body, headers, signal);
+    if (res.status === 204) return undefined as T;
+    const ct = res.headers.get('content-type') ?? '';
+    if (ct.includes('application/json')) return (await res.json()) as T;
+    return (await res.text()) as unknown as T;
+  }
+
+  /** {@link request} up to its body: every header, hook and failure is the
+   *  same, and the caller reads the response. For a body that is read while the
+   *  BFF still writes it. */
+  async response(
+    method: string,
+    path: string,
+    body?: unknown,
+    headers?: Record<string, string>,
+    signal?: AbortSignal,
+  ): Promise<Response> {
     // Cold-stage flag is per-request not per-call-site, so the
     // interceptor reads the persisted toggle here rather than every
     // sub-client having to forward it. OAP ignores it for non-BanyanDB.
@@ -992,10 +1009,7 @@ export class BffClient {
       const refusal = denied ? describeRefusal(denied) : null;
       throw new BffApiError(res.status, refusal ?? `${method} ${path} failed (${res.status})`, parsed, method, path);
     }
-    if (res.status === 204) return undefined as T;
-    const ct = res.headers.get('content-type') ?? '';
-    if (ct.includes('application/json')) return (await res.json()) as T;
-    return (await res.text()) as unknown as T;
+    return res;
   }
 
   /** Multipart variant of {@link request} for file uploads (source-map

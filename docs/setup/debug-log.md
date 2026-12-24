@@ -34,7 +34,7 @@ One JSON line per outbound request/response pair, with these fields:
 | `requestBody` / `responseBody` | Bodies as text, truncated at `maxBodyChars` with a `…[truncated, N chars total]` marker. Omitted entirely when `maxBodyChars: 0`. |
 | `error` | Present instead of `status` / response fields when the request failed at the network level (timeout, refused connection); carries the error message. |
 
-GraphQL queries are logged as POST bodies; admin REST endpoints (runtime-rule, inspect, etc.) appear as their underlying method. A trace list read from OAP's streaming query API is one `POST …/query/stream/traces` entry, written when the stream ends: `elapsedMs` covers the whole stream, and `responseBody` starts with its first rows; a cut one ends with `…[truncated, N bytes total]`. An entry with both `status` and `error` is a stream that was cut short, and `closed by Horizon` means Horizon stopped reading it, for example because the page was left.
+GraphQL queries are logged as POST bodies; admin REST endpoints (runtime-rule, inspect, etc.) appear as their underlying method. A trace list or a Pod log read from OAP's streaming query API is one `POST …/query/stream/traces` or `POST …/query/stream/pod-logs` entry, written when the stream ends — for a followed Pod log, when the tail stops: `elapsedMs` covers the whole stream, and `responseBody` starts with its first rows; a cut one ends with `…[truncated, N bytes total]`. An entry with both `status` and `error` is a stream that was cut short, and `closed by Horizon` means Horizon stopped reading it, for example because the page was left.
 
 ## Use cases
 
@@ -50,7 +50,7 @@ GraphQL queries are logged as POST bodies; admin REST endpoints (runtime-rule, i
 ## Operational notes
 
 - **High volume.** A busy dashboard fires dozens of requests per page load; expect hundreds of MB/day with `enabled: true`.
-- **Timeout covers the body while enabled.** To log the response, Horizon buffers each OAP reply, except a streamed trace list, before handing it on, so `oap.timeoutMs` then bounds the full body download — a very large, slow response that normally finishes after the header timeout window can abort while the log is on. Binary payloads pass through byte-identical and are logged as a size marker.
+- **Timeout covers the body while enabled.** To log the response, Horizon buffers each OAP reply, except a streamed trace list or Pod log, before handing it on, so `oap.timeoutMs` then bounds the full body download — a very large, slow response that normally finishes after the header timeout window can abort while the log is on. Binary payloads pass through byte-identical and are logged as a size marker.
 - **No rotation.** Pair with a log shipper or a logrotate sidecar.
 - **Off in production by default** unless you are actively troubleshooting a specific issue.
 - **Enabling it is announced.** Starting the BFF with `enabled: true` emits a warning line in the app log as a reminder that every outbound OAP request/response is being appended (very verbose — disable after troubleshooting).

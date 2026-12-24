@@ -184,6 +184,7 @@ export const ROUTE_POLICY: Record<string, RoutePolicy> = {
   'GET /api/log-tags/values':                      'logs:read',
   'GET /api/layer/:key/pod-logs/containers':       'logs:read',
   'POST /api/layer/:key/pod-logs':                 'logs:read',
+  'POST /api/layer/:key/pod-logs/follow':          'logs:read',
 
   'POST /api/layer/:key/browser-errors':           'browser-errors:read',
   'GET /api/browser-errors/source-maps':           'browser-errors:read',

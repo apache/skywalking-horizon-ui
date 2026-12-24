@@ -18,8 +18,9 @@
   Pod Logs — live-tail a Kubernetes pod's container logs, fetched on
   demand from the K8s API through OAP and never persisted. The page is
   instance-pinned: pick a pod (instance) in the header, pick a
-  container, tap Start, and the trailing window streams into a read-only
-  Monaco pane, polled on the chosen interval until paused.
+  container, tap Start, and the trailing window and every line after it
+  stream into a read-only Monaco pane until paused. The poll interval is
+  offered only when OAP cannot stream the log.
 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -30,6 +31,8 @@ import { useSelectedServiceRef } from '@/layer/useLayerServiceName';
 import { useSelectedInstance } from '@/layer/useSelectedInstance';
 import { useLayerInstances } from '@/layer/useLayerInstances';
 import { useLayerPodLogs, WINDOW_OPTS, INTERVAL_OPTS } from './useLayerPodLogs';
+import { renderLog } from './podLogPane';
+import type { PodLogLine } from '@/api/scopes/log';
 import { setupMonaco, RR_THEME_NAME } from '@/monaco/setup';
 import { useLayerEntryKey } from '@/shell/useLayerEntry';
 
@@ -62,6 +65,10 @@ const {
   keywords,
   excludes,
   lines,
+  dropped,
+  ended,
+  polling,
+  reading,
   errorReason,
   loadingContainers,
   tailing,
@@ -100,15 +107,12 @@ const host = ref<HTMLDivElement | null>(null);
 let editor: monaco.editor.IStandaloneCodeEditor | null = null;
 let model: monaco.editor.ITextModel | null = null;
 
+let rendered: readonly PodLogLine[] = [];
+
 function renderLines(): void {
-  if (!model) return;
-  const text = lines.value.map((l) => l.content).join('\n');
-  model.setValue(text);
-  if (editor && lines.value.length > 0) {
-    const last = model.getLineCount();
-    editor.revealLine(last);
-    editor.setPosition({ lineNumber: last, column: 1 });
-  }
+  if (!editor || !model) return;
+  renderLog(editor, model, rendered, lines.value);
+  rendered = lines.value;
 }
 
 onMounted(() => {
@@ -141,6 +145,14 @@ watch(lines, renderLines);
 
 const hasService = computed(() => !!selectedId.value);
 const hasInstance = computed(() => !!instanceId.value);
+
+/** Why the pane holds no line, once there is a container to read. */
+const emptyText = computed<string | null>(() => {
+  if (lines.value.length > 0 || errorReason.value || ended.value) return null;
+  if (reading.value) return t('Reading data…');
+  if (!tailing.value) return t('Press Start to tail the logs.');
+  return polling.value ? t('No logs in this window.') : t('Waiting for the container to write a line…');
+});
 </script>
 
 <template>
@@ -180,7 +192,7 @@ const hasInstance = computed(() => !!instanceId.value);
           </select>
         </label>
 
-        <label class="ctrl">
+        <label v-if="polling" class="ctrl">
           <span class="lbl">{{ t('Interval') }}</span>
           <select class="inp" v-model.number="intervalSeconds">
             <option v-for="o in INTERVAL_OPTS" :key="o.value" :value="o.value">{{ o.label }}</option>
@@ -231,9 +243,12 @@ const hasInstance = computed(() => !!instanceId.value);
       <span class="hint">{{ t('— pick a currently-running pod, or check that on-demand pod logs are enabled on OAP.') }}</span>
     </div>
 
+    <div v-else-if="ended" class="banner">{{ t('The container stopped. Press Start to tail it again.') }}</div>
+
     <div v-if="selectedContainer && hasInstance" class="pane-head">
       <span class="ph-name">{{ selectedContainer }}</span>
       <span class="ph-count">{{ lines.length }} {{ t('lines') }}</span>
+      <span v-if="dropped > 0" class="ph-count">· {{ t('{n} older lines not kept', { n: dropped }) }}</span>
       <span class="ph-right">
         <span class="dot" :class="{ live: tailing }" />
         <span class="ph-state">{{ tailing ? t('Live') : t('Paused') }}</span>
@@ -250,6 +265,7 @@ const hasInstance = computed(() => !!instanceId.value);
         <template v-else-if="!hasInstance">{{ t('Select a pod to list its containers.') }}</template>
         <template v-else>{{ t('Select a container, then press Start to tail its logs.') }}</template>
       </div>
+      <div v-else-if="emptyText" class="empty">{{ emptyText }}</div>
       <div ref="host" class="pane" :class="{ hidden: !hasService || !hasInstance || !selectedContainer }" />
     </div>
   </div>

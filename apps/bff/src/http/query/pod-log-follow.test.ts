@@ -1,0 +1,250 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/**
+ * Following a Pod log through a real socket, because the promises are about
+ * one: lines reach the page while the stream is open, a page that leaves ends
+ * the stream in OAP, and a stream that is open does not hold up a restart.
+ */
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import Fastify, { type FastifyInstance } from 'fastify';
+import cookie from '@fastify/cookie';
+import type { FetchLike, PodLogFollowEvent } from '@skywalking-horizon-ui/api-client';
+import { configSchema } from '../../config/schema.js';
+import type { ConfigSource } from '../../config/loader.js';
+import { SessionStore } from '../../user/sessions.js';
+import { makeRouteAuthHook } from '../../rbac/route-policy.js';
+import { forgetStreamAvailability } from '../../client/stream-query.js';
+import { registerPodLogRoutes } from './pod-log.js';
+
+const line = (event: unknown): string => `${JSON.stringify(event)}\n`;
+const HEADER = line({ header: { source: 'pod-logs', idsMayRepeat: false } });
+const log = (timestamp: number, content: string): string => line({ log: { timestamp, content, contentType: 'TEXT' } });
+
+/** An OAP whose stream the test writes by hand. */
+class FakeOap {
+  body: { condition: Record<string, unknown> & { duration: { start: string; end: string } }; follow: boolean } | null = null;
+  closed = false;
+  answer: (() => Response) | null = null;
+  private controller!: ReadableStreamDefaultController<Uint8Array>;
+
+  send(text: string): void {
+    this.controller.enqueue(new TextEncoder().encode(text));
+  }
+  end(): void {
+    this.controller.close();
+  }
+
+  readonly fetch: FetchLike = async (url, init) => {
+    if (!String(url).endsWith('/query/stream/pod-logs')) {
+      return new Response(JSON.stringify({ data: { getTimeInfo: { timezone: '+0000', currentTimestamp: Date.now() } } }), {
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    this.body = JSON.parse(String(init?.body)) as typeof this.body;
+    if (this.answer) return this.answer();
+    const stream = new ReadableStream<Uint8Array>({
+      start: (c) => { this.controller = c; },
+      cancel: () => { this.closed = true; },
+    });
+    init?.signal?.addEventListener('abort', () => {
+      this.closed = true;
+      try { this.controller.error(new Error('aborted')); } catch { /* already ended */ }
+    });
+    this.send(HEADER);
+    return new Response(stream, { headers: { 'content-type': 'application/x-ndjson' } });
+  };
+}
+
+let app: FastifyInstance;
+let oap: FakeOap;
+let base = '';
+let sid = '';
+let sessions: SessionStore;
+
+beforeEach(async () => {
+  forgetStreamAvailability();
+  oap = new FakeOap();
+  const cfg = configSchema.parse({});
+  const config: ConfigSource = { current: cfg, current_: () => cfg, path: '', onChange: () => () => {}, close: async () => {} } as ConfigSource;
+  sessions = new SessionStore({ ttlMinutes: 60 });
+  sid = sessions.create('op', ['admin']).sid;
+  app = Fastify();
+  await app.register(cookie);
+  app.addHook('onRoute', makeRouteAuthHook({ config, sessions }));
+  registerPodLogRoutes(app, { config, sessions, fetch: oap.fetch } as unknown as Parameters<typeof registerPodLogRoutes>[1]);
+  base = await app.listen({ port: 0, host: '127.0.0.1' });
+});
+afterEach(async () => {
+  await app.close();
+});
+
+const POD = { serviceInstanceId: 'c2hvcA==.1_c2hvcC0w', container: 'app' };
+
+function follow(body: Record<string, unknown> = {}, signal?: AbortSignal): Promise<Response> {
+  return fetch(`${base}/api/layer/k8s_service/pod-logs/follow`, {
+    method: 'POST',
+    headers: { cookie: `horizon_sid=${sid}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ ...POD, ...body }),
+    ...(signal ? { signal } : {}),
+  });
+}
+
+/** Reads events one by one, so a test can act between two of them. */
+function eventsOf(res: Response): { next: () => Promise<PodLogFollowEvent | null> } {
+  const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let held = '';
+  return {
+    next: async () => {
+      for (;;) {
+        const nl = held.indexOf('\n');
+        if (nl >= 0) {
+          const text = held.slice(0, nl);
+          held = held.slice(nl + 1);
+          return JSON.parse(text) as PodLogFollowEvent;
+        }
+        const { value, done } = await reader.read();
+        if (done) return null;
+        held += value;
+      }
+    },
+  };
+}
+
+const at = (s: string): number => Date.parse(`${s.slice(0, 10)}T${s.slice(11, 13)}:${s.slice(13, 15)}:${s.slice(15, 17)}Z`);
+
+describe('following a Pod log', () => {
+  it('hands the lines over while the stream is open, those of one read together', async () => {
+    const res = await follow();
+    expect(res.headers.get('content-type')).toContain('application/x-ndjson');
+    expect(res.headers.get('x-accel-buffering')).toBe('no');
+    const events = eventsOf(res);
+    expect(await events.next()).toEqual({ type: 'open', silenceMs: 90_000 });
+    oap.send(log(1_000, 'one') + log(2_000, '    at two'));
+    expect(await events.next()).toEqual({
+      type: 'lines',
+      lines: [{ timestamp: 1_000, content: 'one' }, { timestamp: 2_000, content: '    at two' }],
+    });
+    oap.send(line({ progress: { rows: 2 } }));
+    expect(await events.next()).toEqual({ type: 'alive' });
+    oap.send(line({ trailer: { rows: 2, completion: 'TIME_LIMIT' } }));
+    oap.end();
+    expect(await events.next()).toEqual({ type: 'end', reason: 'TIME_LIMIT' });
+    expect(await events.next()).toBeNull();
+  });
+
+  it('tells a container that stopped from a stream that broke', async () => {
+    const stopped = eventsOf(await follow());
+    await stopped.next();
+    oap.send(line({ trailer: { rows: 0, completion: 'SOURCE_ENDED' } }));
+    oap.end();
+    expect(await stopped.next()).toEqual({ type: 'end', reason: 'SOURCE_ENDED' });
+
+    const broken = eventsOf(await follow());
+    await broken.next();
+    oap.send(line({ error: { status: 500, detail: 'Kubernetes went away' } }));
+    expect(await broken.next()).toEqual({ type: 'error', message: 'Kubernetes went away' });
+  });
+
+  it('ends the stream in OAP when the page leaves', async () => {
+    const page = new AbortController();
+    const events = eventsOf(await follow({}, page.signal));
+    await events.next();
+    expect(oap.closed).toBe(false);
+    page.abort();
+    await expect.poll(() => oap.closed).toBe(true);
+  });
+
+  it('hands over nothing more once the session has signed out', async () => {
+    const events = eventsOf(await follow());
+    await events.next();
+    oap.send(log(1_000, 'before'));
+    expect(await events.next()).toMatchObject({ type: 'lines' });
+    sessions.destroy(sid);
+    oap.send(log(2_000, 'after'));
+    expect(await events.next()).toBeNull();
+    await expect.poll(() => oap.closed).toBe(true);
+  });
+
+  it('does not hold up a restart, and ends without an `end` the page could trust', async () => {
+    const events = eventsOf(await follow());
+    await events.next();
+    const closing = app.close();
+    expect(await events.next()).toBeNull();
+    await closing;
+    expect(oap.closed).toBe(true);
+  });
+});
+
+describe('what OAP is asked', () => {
+  it('starts at the window and passes the filters', async () => {
+    const page = new AbortController();
+    await follow({ windowSeconds: 300, keywordsOfContent: ['.*ERROR.*'], excludingKeywordsOfContent: ['.*ping.*'] }, page.signal);
+    const { condition, follow: following } = oap.body!;
+    expect(following).toBe(true);
+    expect(condition).toMatchObject({ ...POD, keywordsOfContent: ['.*ERROR.*'], excludingKeywordsOfContent: ['.*ping.*'] });
+    expect(Math.abs(at(condition.duration.start) - (Date.now() - 300_000))).toBeLessThan(3_000);
+    page.abort();
+  });
+
+  it('goes on from the last line the page holds, up to half an hour back', async () => {
+    const page = new AbortController();
+    const since = Date.now() - 10 * 60_000;
+    await follow({ windowSeconds: 60, sinceMs: since }, page.signal);
+    expect(at(oap.body!.condition.duration.start)).toBe(Math.floor(since / 1000) * 1000);
+    await follow({ sinceMs: Date.now() - 24 * 3_600_000 }, page.signal);
+    expect(Math.abs(at(oap.body!.condition.duration.start) - (Date.now() - 1_800_000))).toBeLessThan(3_000);
+    page.abort();
+  });
+
+  it('keeps the end after the start when the node clock is ahead', async () => {
+    const page = new AbortController();
+    await follow({ sinceMs: Date.now() + 5_000 }, page.signal);
+    const { start, end } = oap.body!.condition.duration;
+    expect(at(end)).toBeGreaterThan(at(start));
+    page.abort();
+  });
+
+  it('refuses a field it does not know', async () => {
+    expect((await follow({ sinceMS: 1 })).status).toBe(400);
+  });
+});
+
+describe('when there is no stream', () => {
+  it('says so, for the page to poll', async () => {
+    oap.answer = () => new Response('', { status: 404 });
+    expect(await (await follow()).json()).toEqual({ outcome: 'unavailable' });
+  });
+
+  it("gives OAP's reason when the Pod is gone", async () => {
+    oap.answer = () => new Response(JSON.stringify({ status: 404, detail: 'no such container' }), {
+      status: 404, headers: { 'content-type': 'application/problem+json' },
+    });
+    expect(await (await follow()).json()).toEqual({ outcome: 'refused', reason: 'no such container' });
+  });
+
+  it('says that OAP cannot be reached', async () => {
+    oap.answer = () => { throw new Error('connect ECONNREFUSED'); };
+    expect(await (await follow()).json()).toEqual({ outcome: 'unreachable', error: 'connect ECONNREFUSED' });
+  });
+
+  it('needs a session', async () => {
+    sid = 'nobody';
+    expect((await follow()).status).toBe(401);
+  });
+});

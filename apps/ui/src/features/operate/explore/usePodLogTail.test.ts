@@ -17,8 +17,14 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref } from 'vue';
-import { mount } from '@vue/test-utils';
-import { usePodLogTail } from './usePodLogTail';
+import { flushPromises, mount } from '@vue/test-utils';
+import type { PodLogFollow } from '@/api/scopes/log';
+
+const mocks = vi.hoisted(() => ({ followPodLogs: vi.fn() }));
+vi.mock('@/api/client', () => ({ bff: { log: { followPodLogs: mocks.followPodLogs } } }));
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (s: string) => s }) }));
+
+const { usePodLogTail } = await import('./usePodLogTail');
 
 function deferred() {
   let resolve!: () => void;
@@ -30,44 +36,112 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('usePodLogTail polling generations', () => {
+function mountTail(runOnce: () => Promise<void> = vi.fn(async () => {})) {
+  const windowSeconds = ref(60);
+  const pod = ref('pod-a');
+  const refs = {
+    hasQueried: ref(false),
+    errorMsg: ref<string | null>(null),
+    podErrorReason: ref<string | null>(null),
+    intervalSeconds: ref(2),
+  };
+  const invalidateRun = vi.fn();
+  const publish = vi.fn();
+  let tail!: ReturnType<typeof usePodLogTail>;
+  const wrapper = mount(defineComponent({
+    setup() {
+      tail = usePodLogTail({
+        logSource: ref('pods'),
+        canRun: ref(true),
+        target: () => ({
+          layer: 'k8s',
+          body: { serviceInstanceId: pod.value, container: 'app', windowSeconds: windowSeconds.value },
+        }),
+        publish,
+        retargetWatch: [pod],
+        windowWatch: [windowSeconds],
+        filterWatch: [],
+        runOnce,
+        invalidateRun,
+        ...refs,
+      });
+      return () => h('div');
+    },
+  }));
+  return { tail, wrapper, windowSeconds, pod, publish, invalidateRun, ...refs };
+}
+
+describe('usePodLogTail when OAP streams the log', () => {
+  it('follows it without polling, and starts over under a new window', async () => {
+    const signals: AbortSignal[] = [];
+    mocks.followPodLogs.mockReset().mockImplementation((_l: string, _b: unknown, signal: AbortSignal): Promise<PodLogFollow> => {
+      signals.push(signal);
+      return Promise.resolve({
+        outcome: 'open',
+        events: (async function* () {
+          yield { type: 'open' as const, silenceMs: 30_000 };
+          await new Promise(() => {});
+        })(),
+      });
+    });
+    const runOnce = vi.fn(async () => {});
+    const { tail, wrapper, windowSeconds, pod, hasQueried } = mountTail(runOnce);
+    tail.startTail();
+    expect(tail.reading.value).toBe(true);
+    await flushPromises();
+    expect(tail.reading.value).toBe(false);
+    expect(tail.polling.value).toBe(false);
+    expect(hasQueried.value).toBe(true);
+
+    windowSeconds.value = 300;
+    await flushPromises();
+    expect(signals.map((s) => s.aborted)).toEqual([true, false]);
+    expect(mocks.followPodLogs.mock.calls[1]?.[1]).toMatchObject({ windowSeconds: 300 });
+
+    // Another pod is another log: the tail stops rather than jumping to it.
+    pod.value = 'pod-b';
+    await flushPromises();
+    expect(signals.map((s) => s.aborted)).toEqual([true, true]);
+    expect(tail.tailing.value).toBe(false);
+    expect(runOnce).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it.each([
+    [{ outcome: 'refused', reason: 'no such pod' }, 'podErrorReason', 'no such pod'],
+    [{ outcome: 'unreachable', error: 'OAP is gone' }, 'errorMsg', 'OAP is gone'],
+  ] as const)('puts %o where the pane shows it', async (answer, where, text) => {
+    mocks.followPodLogs.mockReset().mockResolvedValue(answer);
+    const mounted = mountTail();
+    mounted.tail.startTail();
+    await flushPromises();
+    expect(mounted[where].value).toBe(text);
+    expect(mounted.tail.tailing.value).toBe(false);
+    mounted.wrapper.unmount();
+  });
+});
+
+describe('usePodLogTail when OAP does not stream the log', () => {
   it('serializes ticks for one condition but starts a changed condition immediately', async () => {
     vi.useFakeTimers();
+    mocks.followPodLogs.mockReset().mockResolvedValue({ outcome: 'unavailable' });
     const first = deferred();
     const second = deferred();
     const runOnce = vi.fn()
       .mockReturnValueOnce(first.promise)
       .mockReturnValueOnce(second.promise);
-    const invalidateRun = vi.fn();
-    const windowSeconds = ref(60);
-    let tail!: ReturnType<typeof usePodLogTail>;
-    const Host = defineComponent({
-      setup() {
-        tail = usePodLogTail({
-          logSource: ref('pods'),
-          canRun: ref(true),
-          intervalSeconds: ref(2),
-          retargetWatch: [],
-          windowWatch: [windowSeconds],
-          filterWatch: [],
-          hasQueried: ref(false),
-          errorMsg: ref(null),
-          podErrorReason: ref(null),
-          runOnce,
-          invalidateRun,
-        });
-        return () => h('div');
-      },
-    });
-    const wrapper = mount(Host);
+    const { tail, wrapper, windowSeconds, invalidateRun } = mountTail(runOnce);
 
     tail.startTail();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(tail.polling.value).toBe(true);
     expect(runOnce).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(2_000);
     expect(runOnce).toHaveBeenCalledTimes(1);
 
     windowSeconds.value = 300;
     await nextTick();
+    await vi.advanceTimersByTimeAsync(0);
     expect(runOnce).toHaveBeenCalledTimes(2);
     expect(tail.tailing.value).toBe(true);
     expect(invalidateRun).toHaveBeenCalled();
@@ -77,6 +151,24 @@ describe('usePodLogTail polling generations', () => {
     first.resolve();
     await Promise.resolve();
     expect(tail.tailing.value).toBe(true);
+    wrapper.unmount();
+  });
+
+  it('polls at the new interval without asking for a stream again', async () => {
+    vi.useFakeTimers();
+    mocks.followPodLogs.mockReset().mockResolvedValue({ outcome: 'unavailable' });
+    const runOnce = vi.fn(async () => {});
+    const { tail, wrapper, intervalSeconds } = mountTail(runOnce);
+    tail.startTail();
+    await vi.advanceTimersByTimeAsync(0);
+    intervalSeconds.value = 10;
+    await nextTick();
+    runOnce.mockClear();
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(runOnce).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(runOnce).toHaveBeenCalledTimes(1);
+    expect(mocks.followPodLogs).toHaveBeenCalledTimes(1);
     wrapper.unmount();
   });
 });

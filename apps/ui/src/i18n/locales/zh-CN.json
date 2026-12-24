@@ -3814,5 +3814,10 @@
   "represents": "代表",
   "A capture is running on {tabs}. Leaving the Live debugger stops reading it; it runs on in OAP until its retention ends, and Capture history can resume it. Leave?": "{tabs} 上有正在运行的采集。离开实时调试器后将停止读取；它会在 OAP 中继续运行直到保留期结束，可从采集历史中恢复。确定离开？",
   "not registered: {why}": "未注册：{why}",
+  "Press Start to tail the logs.": "点击“开始”以实时查看日志。",
+  "Waiting for the container to write a line…": "正在等待容器输出日志…",
+  "The container stopped. Press Start to tail it again.": "容器已停止。点击“开始”可重新实时查看。",
+  "{n} older lines not kept": "未保留较早的 {n} 行",
+  "The connection closed before the log ended.": "日志尚未结束，连接就已关闭。",
   "OAP stopped before the end, so traces may be missing.": "OAP 未返回完整结果便停止，可能缺少部分 trace。"
 }

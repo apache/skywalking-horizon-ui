@@ -23,10 +23,14 @@
  *   GET  /api/layer/:key/pod-logs/containers?instance=<id>
  *        → list the pod's containers (OAP `listContainers`).
  *   POST /api/layer/:key/pod-logs
- *        → tail one container's logs over a rolling SECOND window
- *          (OAP `ondemandPodLogs`).
+ *        → one container's logs over a rolling SECOND window (OAP
+ *          `/query/stream/pod-logs`, or `ondemandPodLogs` without it).
+ *   POST /api/layer/:key/pod-logs/follow
+ *        → the same window, and then every line as the container writes it,
+ *          relayed as NDJSON. Without OAP's stream it answers `unavailable`,
+ *          and the caller polls the window instead.
  *
- * Two OAP sharp edges this route smooths:
+ * OAP sharp edges these routes smooth:
  *   - The feature is DISABLED by default on OAP (logs can leak secrets).
  *     When off — or when the pod can't be resolved (a stale instance id
  *     from a terminated pod) — OAP returns `errorReason` instead of data.
@@ -37,12 +41,15 @@
  *     OAP condition.
  */
 
+import { Readable } from 'node:stream';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import type { FetchLike } from '@skywalking-horizon-ui/api-client';
+import type { FetchLike, PodLogFollowEvent, PodLogFollowRefusal, PodLogLine } from '@skywalking-horizon-ui/api-client';
 import type { AuthDeps } from '../../user/middleware.js';
 import { requireAuth } from '../../user/middleware.js';
-import { graphqlPost, buildOapOpts } from '../../client/graphql.js';
+import { graphqlPost, buildOapOpts, type GraphqlOptions } from '../../client/graphql.js';
+import { openOapStream, type StreamAnswer } from '../../client/stream-query.js';
+import { clientGone } from '../client-gone.js';
 import { fmtSecond, getServerOffsetMinutes } from '../../util/window.js';
 
 export interface PodLogRouteDeps extends AuthDeps {
@@ -97,6 +104,96 @@ const logBodySchema = z
     excludingKeywordsOfContent: z.array(z.string().min(1)).optional(),
   })
   .strict();
+
+const followBodySchema = logBodySchema.extend({
+  /** Go on from here instead of from the start of the window: the time of the
+   *  last line the caller holds. */
+  sinceMs: z.number().int().positive().optional(),
+});
+
+function windowSecondsOf(body: { windowSeconds?: number }): number {
+  return Math.min(MAX_WINDOW_SEC, body.windowSeconds ?? DEFAULT_WINDOW_SEC);
+}
+
+/** `OndemandLogQueryCondition`, for GraphQL and for the stream alike. */
+function conditionOf(
+  body: z.infer<typeof logBodySchema>,
+  startMs: number,
+  endMs: number,
+  offsetMinutes: number,
+): Record<string, unknown> & { duration: { start: string; end: string; step: 'SECOND' } } {
+  return {
+    serviceInstanceId: body.serviceInstanceId,
+    container: body.container,
+    duration: { start: fmtSecond(startMs, offsetMinutes), end: fmtSecond(endMs, offsetMinutes), step: 'SECOND' },
+    ...(body.keywordsOfContent?.length ? { keywordsOfContent: body.keywordsOfContent } : {}),
+    ...(body.excludingKeywordsOfContent?.length
+      ? { excludingKeywordsOfContent: body.excludingKeywordsOfContent }
+      : {}),
+  };
+}
+
+/** What one window may hold, as OAP's GraphQL query limits it too. */
+const MAX_LINES = 10_000;
+
+/** The log's own terms in the page's: milliseconds here, unlike the GraphQL
+ *  query. */
+function lineOf(row: OapPodLogLine): PodLogLine {
+  return { content: row.content ?? '', timestamp: row.timestamp ?? null };
+}
+
+/** One window from the stream, its newest `MAX_LINES`, or null when OAP does
+ *  not stream Pod logs. */
+async function readStreamedWindow(
+  opts: GraphqlOptions,
+  condition: Record<string, unknown>,
+): Promise<{ lines: PodLogLine[]; dropped: number; errorReason: string | null } | null> {
+  const answer = await openOapStream<OapPodLogLine>(opts, 'pod-logs', { condition, follow: false });
+  if (answer.kind === 'unavailable') return null;
+  if (answer.kind === 'refused') return { lines: [], dropped: 0, errorReason: answer.detail };
+  let lines: PodLogLine[] = [];
+  let dropped = 0;
+  const keepNewest = (): void => {
+    const over = Math.max(0, lines.length - MAX_LINES);
+    dropped += over;
+    lines = lines.slice(over);
+  };
+  for await (const { rows } of answer.batches) {
+    for (const row of rows) lines.push(lineOf(row));
+    if (lines.length > 2 * MAX_LINES) keepNewest();
+  }
+  keepNewest();
+  return { lines, dropped, errorReason: null };
+}
+
+type OpenPodLog = Extract<StreamAnswer<OapPodLogLine>, { kind: 'open' }>;
+
+/** OAP's stream in the terms the page reads: one `lines` event for whatever
+ *  arrived together, so a burst costs the browser one update.
+ *
+ *  `mayRead` is asked before anything is handed over. Signing in is checked
+ *  once, when a request arrives, and this one goes on for half an hour. */
+async function* followEvents(
+  stream: OpenPodLog,
+  stopped: AbortSignal,
+  mayRead: () => boolean,
+): AsyncGenerator<string, void> {
+  const write = (event: PodLogFollowEvent): string => `${JSON.stringify(event)}\n`;
+  yield write({ type: 'open', silenceMs: stream.silenceMs });
+  try {
+    for await (const { rows, completion } of stream.batches) {
+      if (!mayRead()) return;
+      if (rows.length > 0) {
+        yield write({ type: 'lines', lines: rows.map(lineOf) });
+      }
+      if (completion) yield write({ type: 'end', reason: completion === 'TIME_LIMIT' ? completion : 'SOURCE_ENDED' });
+      else if (rows.length === 0) yield write({ type: 'alive' });
+    }
+  } catch (err) {
+    if (stopped.aborted) return;
+    yield write({ type: 'error', message: err instanceof Error ? err.message : String(err) });
+  }
+}
 
 function validLayerKey(k: string): boolean {
   return /^[a-z0-9_]+$/i.test(k);
@@ -153,32 +250,18 @@ export function registerPodLogRoutes(app: FastifyInstance, deps: PodLogRouteDeps
         return reply.code(400).send({ error: 'invalid_body', detail: parsed.error.flatten() });
       }
       const body = parsed.data;
-      const opts = buildOapOpts(deps.config.current, deps.fetch);
+      const opts = buildOapOpts(deps.config.current, deps.fetch, clientGone(reply));
       const offset = await getServerOffsetMinutes(deps.config, deps.fetch);
 
-      const windowSec = Math.min(
-        MAX_WINDOW_SEC,
-        body.windowSeconds && body.windowSeconds > 0 ? body.windowSeconds : DEFAULT_WINDOW_SEC,
-      );
       const endMs = Date.now();
-      const startMs = endMs - windowSec * 1000;
-      const duration = {
-        start: fmtSecond(startMs, offset),
-        end: fmtSecond(endMs, offset),
-        step: 'SECOND' as const,
-      };
-
-      const condition: Record<string, unknown> = {
-        serviceInstanceId: body.serviceInstanceId,
-        container: body.container,
-        duration,
-      };
-      if (body.keywordsOfContent?.length) condition.keywordsOfContent = body.keywordsOfContent;
-      if (body.excludingKeywordsOfContent?.length) {
-        condition.excludingKeywordsOfContent = body.excludingKeywordsOfContent;
-      }
+      const condition = conditionOf(body, endMs - windowSecondsOf(body) * 1000, endMs, offset);
+      const { duration } = condition;
 
       try {
+        const streamed = await readStreamedWindow(opts, condition);
+        if (streamed) {
+          return reply.send({ ...streamed, reachable: true, generatedAt: Date.now(), window: duration });
+        }
         const data = await graphqlPost<{ logs: OapPodLogs }>(opts, QUERY_POD_LOGS, { condition });
         const l = data.logs ?? {};
         const lines = (l.logs ?? []).map((row) => ({
@@ -205,6 +288,64 @@ export function registerPodLogRoutes(app: FastifyInstance, deps: PodLogRouteDeps
           window: duration,
         });
       }
+    },
+  );
+
+  // Streams that are open now. Fastify waits for every response before it
+  // closes, and these would hold a restart for as long as OAP follows.
+  const following = new Set<AbortController>();
+  app.addHook('preClose', async () => {
+    for (const stream of following) stream.abort();
+  });
+
+  app.post(
+    '/api/layer/:key/pod-logs/follow',
+    { preHandler: auth },
+    async (req: FastifyRequest, reply: FastifyReply) => {
+      const { key } = req.params as { key: string };
+      if (!validLayerKey(key)) return reply.code(400).send({ error: 'invalid_layer_key' });
+      const parsed = followBodySchema.safeParse(req.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: 'invalid_body', detail: parsed.error.flatten() });
+      }
+      const body = parsed.data;
+
+      const closing = new AbortController();
+      following.add(closing);
+      reply.raw.once('close', () => following.delete(closing));
+      const stopped = AbortSignal.any([clientGone(reply), closing.signal]);
+
+      const offset = await getServerOffsetMinutes(deps.config, deps.fetch);
+      const now = Date.now();
+      const startMs = Math.max(body.sinceMs ?? now - windowSecondsOf(body) * 1000, now - MAX_WINDOW_SEC * 1000);
+      // Following goes past the end of the duration, but OAP still wants one
+      // that is after its start, which a node whose clock is ahead is not.
+      const condition = conditionOf(body, startMs, Math.max(now, startMs + 1000), offset);
+
+      const refuse = (r: PodLogFollowRefusal): FastifyReply => reply.send(r);
+      let answer: StreamAnswer<OapPodLogLine>;
+      try {
+        answer = await openOapStream<OapPodLogLine>(
+          buildOapOpts(deps.config.current, deps.fetch, stopped),
+          'pod-logs',
+          { condition, follow: true },
+        );
+      } catch (err) {
+        return refuse({ outcome: 'unreachable', error: err instanceof Error ? err.message : String(err) });
+      }
+      if (answer.kind === 'unavailable') return refuse({ outcome: 'unavailable' });
+      if (answer.kind === 'refused') return refuse({ outcome: 'refused', reason: answer.detail });
+      // A token has no session that could end before the stream does.
+      const sid = req.authKind === 'session' ? req.session?.sid : undefined;
+      const mayRead = (): boolean => !sid || deps.sessions.get(sid) !== undefined;
+      return reply
+        .type('application/x-ndjson')
+        // A proxy that buffers would hold the lines back until there are many.
+        .header('x-accel-buffering', 'no')
+        // Kept alive, the connection would outlive the stream and hold a
+        // restart until it had been idle for long enough.
+        .header('connection', 'close')
+        .send(Readable.from(followEvents(answer, stopped, mayRead), { objectMode: false }));
     },
   );
 }

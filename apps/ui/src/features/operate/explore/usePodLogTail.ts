@@ -16,15 +16,14 @@
  */
 
 /**
- * Pods live-tail engine for the Log inspect tool. Owns its own setInterval:
- * Start polls `runOnce` every interval (re-fetching the rolling Window),
- * Pause stops it, manual Refresh fetches now. The timer is torn down on
- * unmount, on switching away from pods, and on any entity / window /
- * interval / filter change (so a stale loop never keeps hitting OAP or
- * stacks fetches). The sibling useLayerPodLogs proves the pattern; here the
- * composable owns only the lifecycle, while the actual fetch (`runOnce`) and
- * the pane state it writes stay with the view so the one-shot Run path can
- * reuse them verbatim.
+ * Pods live-tail engine for the Log inspect tool. Start follows the
+ * container's log (`usePodLogFollow`, shared with the per-layer Pod Logs
+ * tab); an OAP that cannot stream it is polled instead, `runOnce` every
+ * interval over the rolling Window. Pause stops either. The tail is torn
+ * down on unmount, on switching away from pods, and on any entity change,
+ * and restarted when a window or filter changes, so a stale loop never keeps
+ * hitting OAP or stacks fetches. The one-shot read (`runOnce`) and the pane
+ * state stay with the view, so its Refresh path can reuse them verbatim.
  *
  * `runOnce` is the view's `runPodQuery` — the reentrancy-guarded tick wraps
  * it (so overlapping ticks never stack when a slow OAP response outlasts the
@@ -33,18 +32,25 @@
  * failures.
  */
 
-import { onUnmounted, ref, watch, type Ref } from 'vue';
+import { computed, onUnmounted, readonly, ref, watch, type Ref } from 'vue';
+import type { PodLogLine } from '@/api/scopes/log';
+import { usePodLogFollow } from '@/layer/pod-logs/usePodLogFollow';
+import type { PodLogTarget } from './usePodLogSource';
 
 export interface PodLogTailDeps {
   /** Active log source — the tail only arms while this is `pods`. */
   logSource: Ref<string>;
   /** Whether a pod + container are both selected (run is allowed). */
   canRun: Ref<boolean>;
+  /** The container and conditions to follow, or null when none is picked. */
+  target: () => PodLogTarget | null;
+  /** Puts the held lines in the pane. `dropped` counts older ones let go. */
+  publish: (lines: PodLogLine[], dropped: number) => void;
   /** Poll cadence (seconds). */
   intervalSeconds: Ref<number>;
   /** Re-targeting inputs — any change tears the tail down. */
   retargetWatch: Array<Ref<unknown>>;
-  /** Window / interval / filter inputs — changes restart while tailing. */
+  /** Window inputs — changes restart while tailing. */
   windowWatch: Array<Ref<unknown>>;
   /** Deep-watched filter inputs (chip arrays) — restart while tailing. */
   filterWatch: Array<Ref<unknown>>;
@@ -63,13 +69,35 @@ export interface PodLogTailDeps {
 
 export function usePodLogTail(deps: PodLogTailDeps) {
   const tailing = ref(false);
+  /** OAP does not stream this log, so the tail polls. Known after a Start. */
+  const polling = ref(false);
+  /** The container stopped while it was followed. */
+  const ended = ref(false);
+  const ticking = ref(false);
   let timer: ReturnType<typeof setInterval> | null = null;
   let tickGeneration = 0;
   const ticksInFlight = new Set<number>();
 
+  const follow = usePodLogFollow({
+    publish: deps.publish,
+    opened: () => {
+      polling.value = false;
+    },
+    unavailable: startPolling,
+    stopped: (why) => {
+      tailing.value = false;
+      ended.value = why.kind === 'ended';
+      if (why.kind === 'refused') deps.podErrorReason.value = why.reason;
+      else if (why.kind === 'failed') deps.errorMsg.value = why.reason;
+    },
+  });
+
   function stopTail(): void {
     tailing.value = false;
     tickGeneration += 1;
+    ticking.value = false;
+    ended.value = false;
+    follow.stop();
     deps.invalidateRun?.();
     if (timer !== null) {
       clearInterval(timer);
@@ -77,9 +105,20 @@ export function usePodLogTail(deps: PodLogTailDeps) {
     }
   }
   function startTail(): void {
-    if (deps.logSource.value !== 'pods' || !deps.canRun.value) return;
+    const target = deps.logSource.value === 'pods' && deps.canRun.value ? deps.target() : null;
+    if (!target) return;
     stopTail();
     tailing.value = true;
+    deps.hasQueried.value = true;
+    deps.errorMsg.value = null;
+    deps.podErrorReason.value = null;
+    follow.start(target.layer, target.body);
+  }
+  function startPolling(): void {
+    polling.value = true;
+    tickGeneration += 1;
+    deps.invalidateRun?.();
+    if (timer !== null) clearInterval(timer);
     void tick();
     timer = setInterval(() => void tick(), deps.intervalSeconds.value * 1000);
   }
@@ -96,6 +135,7 @@ export function usePodLogTail(deps: PodLogTailDeps) {
     const generation = tickGeneration;
     if (ticksInFlight.has(generation)) return;
     ticksInFlight.add(generation);
+    ticking.value = true;
     deps.hasQueried.value = true;
     deps.errorMsg.value = null;
     deps.podErrorReason.value = null;
@@ -104,12 +144,13 @@ export function usePodLogTail(deps: PodLogTailDeps) {
       if (generation === tickGeneration && deps.errorMsg.value) stopTail();
     } finally {
       ticksInFlight.delete(generation);
+      if (generation === tickGeneration) ticking.value = false;
     }
   }
 
   // Re-targeting the pod (pod / container / layer / service change) tears the
-  // tail down — a loop must never bleed across pods. Window / interval / filter
-  // changes while tailing restart the loop so OAP re-runs with the new
+  // tail down — a loop must never bleed across pods. Window / filter changes
+  // while tailing restart it so OAP re-runs with the new
   // condition (mirrors the per-layer Pod Logs tab); paused, they just take
   // effect on the next Start.
   watch(deps.retargetWatch, stopTail);
@@ -119,7 +160,19 @@ export function usePodLogTail(deps: PodLogTailDeps) {
   watch(deps.filterWatch, () => {
     if (tailing.value) startTail();
   }, { deep: true });
+  watch(deps.intervalSeconds, () => {
+    if (tailing.value && polling.value) startPolling();
+  });
   onUnmounted(stopTail);
 
-  return { tailing, startTail, stopTail, toggleTail };
+  return {
+    tailing,
+    polling: readonly(polling),
+    ended: readonly(ended),
+    /** An answer is on its way. */
+    reading: computed(() => follow.reading.value || ticking.value),
+    startTail,
+    stopTail,
+    toggleTail,
+  };
 }

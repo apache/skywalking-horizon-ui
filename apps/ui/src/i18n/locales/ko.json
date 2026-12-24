@@ -3814,5 +3814,10 @@
   "represents": "을(를) 나타냄",
   "A capture is running on {tabs}. Leaving the Live debugger stops reading it; it runs on in OAP until its retention ends, and Capture history can resume it. Leave?": "{tabs}에서 캡처가 실행 중입니다. 라이브 디버거를 떠나면 더 이상 읽지 않습니다. 보존 기간이 끝날 때까지 OAP에서 계속 실행되며, 캡처 기록에서 다시 이어갈 수 있습니다. 떠나시겠습니까?",
   "not registered: {why}": "등록되지 않음: {why}",
+  "Press Start to tail the logs.": "시작을 눌러 로그를 실시간으로 확인하세요.",
+  "Waiting for the container to write a line…": "컨테이너가 로그를 출력하기를 기다리는 중…",
+  "The container stopped. Press Start to tail it again.": "컨테이너가 중지되었습니다. 다시 확인하려면 시작을 누르세요.",
+  "{n} older lines not kept": "이전 {n}줄은 보관되지 않음",
+  "The connection closed before the log ended.": "로그가 끝나기 전에 연결이 닫혔습니다.",
   "OAP stopped before the end, so traces may be missing.": "OAP가 끝까지 응답하지 못해 일부 트레이스가 누락되었을 수 있습니다."
 }

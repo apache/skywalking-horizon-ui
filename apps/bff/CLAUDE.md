@@ -37,8 +37,9 @@ Two things that have cost real time:
 
 **The streaming query API is an alternative to GraphQL, never the only way to
 read something.** Only OAP can say whether it is there: 501 is a storage that
-cannot stream, 404 an OAP without the API, and both mean "ask GraphQL". Never
-decide it from the storage backend or the OAP version. `client/stream-query.ts`
+cannot stream, 404 an OAP without the API, and both mean "ask GraphQL". For Pod
+logs a 404 with a problem body is an answer instead: no such Pod or container.
+Never decide it from the storage backend or the OAP version. `client/stream-query.ts`
 is the only caller: it remembers "not available" per source for five minutes,
 and it does not remember a busy OAP (429). A stream is complete only when its
 `trailer` arrives; rows before a break are real, but the list has to say that it
