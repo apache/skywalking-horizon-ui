@@ -131,6 +131,16 @@ describe('a storage that streams traces', () => {
     const native = await list(fakeOap(streamOf(header(true), ...parts, trailer('EXHAUSTED'))));
     expect(native.traces.map((t) => [t.key, t.spans?.length])).toEqual([['s1', 2], ['s9', 1]]);
   });
+
+  it.each([
+    ['there are more pages', {}, trailer('LIMIT_REACHED')],
+    ['it is the last of several pages', { pageNum: 2 }, trailer('EXHAUSTED')],
+    ['OAP stopped before the end', {}, ''],
+  ])('leaves the spans to a read by id when a stage may hold more of a trace: %s', async (_name, page, end) => {
+    const native = await list(fakeOap(streamOf(header(true), trace('t1', span()), end)), page);
+    expect(native.traces).toMatchObject([{ key: 's1', traceIds: ['t1'] }]);
+    expect(native.traces[0]).not.toHaveProperty('spans');
+  });
 });
 
 describe('a stream that fails', () => {

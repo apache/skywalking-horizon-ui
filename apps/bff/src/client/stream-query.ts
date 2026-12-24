@@ -184,6 +184,7 @@ export async function openOapStream<Row>(
 
   const controller = new AbortController();
   const signal = opts.signal ? AbortSignal.any([controller.signal, opts.signal]) : controller.signal;
+  let close = (): void => controller.abort();
   const open = async (): Promise<StreamAnswer<Row>> => {
     const f: FetchLike = wireFetchStream(opts.fetch ?? globalThis.fetch.bind(globalThis));
     const res = await f(`${opts.queryUrl.replace(/\/$/, '')}/query/stream/${source}`, {
@@ -216,7 +217,7 @@ export async function openOapStream<Row>(
     // Set once the header says how long OAP may stay silent; until then the
     // whole opening runs under `timeoutMs`.
     let silenceMs = 0;
-    const close = (): void => {
+    close = (): void => {
       reader.cancel().catch(() => undefined);
       controller.abort();
     };
@@ -231,7 +232,7 @@ export async function openOapStream<Row>(
     const [headerLine, ...rest] = first.value;
     const opening = parseLine(headerLine!) as { header?: Partial<StreamHeader>; error?: Problem };
     if (opening.error) {
-      controller.abort();
+      close();
       const status = opening.error.status ?? 500;
       return { kind: 'refused', status, detail: problemText(opening.error, status) };
     }
@@ -248,7 +249,7 @@ export async function openOapStream<Row>(
   try {
     return await within(opts.timeoutMs, controller, open());
   } catch (err) {
-    controller.abort();
+    close();
     throw err;
   }
 }

@@ -768,7 +768,7 @@ useEscapeToClose(() => selectedTraceId.value !== null, closeDetail);
       <template v-if="isSegmentList">
         {{ t('Each row is a trace') }} <b>{{ t('segment') }}</b> — {{ t('click one to fetch its full trace.') }}
       </template>
-      <template v-else>
+      <template v-else-if="native?.traces.every((tr) => tr.spans)">
         {{ t('Full traces are returned inline.') }}
       </template>
     </div>

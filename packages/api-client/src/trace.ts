@@ -352,9 +352,10 @@ export interface TraceListRow {
  *  `queryTrace`-by-id path, and `queryTraces` embeds the spans outright. */
 export interface NativeTraceListRow extends TraceListRow {
   segmentId: string;
-  /** Only populated when the BFF served the list via `queryTraces`
-   *  (spans inline). `queryBasicTraces` returns these undefined; the
-   *  SPA fetches detail on demand via the trace-by-id endpoint. */
+  /** The whole trace, when the list brought it. Absent from a
+   *  `queryBasicTraces` row, and from a streamed one when another storage
+   *  stage may hold more of the trace: the SPA then fetches detail on demand
+   *  via the trace-by-id endpoint. */
   spans?: NativeSpan[];
 }
 

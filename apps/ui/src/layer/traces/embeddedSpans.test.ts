@@ -163,16 +163,18 @@ describe('Traces tab — opening a trace reads it only when the list did not bri
     await open(w, 1);
     expect(shownSpans(w)).toEqual(['/in-the-list/second']);
 
+    expect(w.text()).toContain('Full traces are returned inline.');
     expect(bff.readById).toEqual([]);
   });
 
-  it('reads a queryBasicTraces row by its trace id', async () => {
-    const bff = fakeBff('queryBasicTraces', [row('first')]);
+  it.each(['queryBasicTraces', 'queryTraces'] as const)('reads a %s row without spans by its trace id', async (api) => {
+    const bff = fakeBff(api, [row('first')]);
     vi.stubGlobal('fetch', bff.fetchSpy);
     const w = await runTracesTab();
 
     await open(w, 0);
 
+    expect(w.text()).not.toContain('Full traces are returned inline.');
     expect(bff.readById).toEqual(['first']);
     expect(shownSpans(w)).toEqual(['/read-by-id']);
   });

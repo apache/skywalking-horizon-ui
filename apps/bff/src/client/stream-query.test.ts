@@ -210,6 +210,7 @@ describe('an answer that is not a stream', () => {
   it.each([
     ['501, the storage cannot stream', problem(501, 'cannot stream')],
     ['404 without a problem, OAP has no such route', plain(404)],
+    ['404 with one, which only Pod logs have an answer for', problem(404, 'no such source')],
     ['403 from a proxy that lets only /graphql through', plain(403)],
     ['200 with a page, from a proxy with a fallback', plain(200, '<html>')],
   ])('%s: GraphQL is used, and the stream is not asked for again', async (_name, h) => {
@@ -254,6 +255,14 @@ describe('an answer that is not a stream', () => {
     } finally {
       clock.mockRestore();
     }
+  });
+
+  it('asks again when Horizon is pointed at another OAP', async () => {
+    handler = plain(404);
+    await open();
+    queryUrl = queryUrl.replace('127.0.0.1', 'localhost');
+    handler = (_req, res) => ndjson(res).end(HEADER + TRAILER);
+    expect((await open()).kind).toBe('open');
   });
 
   it('throws when OAP is not there, so no second request is tried', async () => {
@@ -348,5 +357,21 @@ describe('the wire log', () => {
       expect(entries(path)).toHaveLength(1);
     });
     expect(entries(path)[0]).toMatchObject({ status: 200, error: 'closed by Horizon' });
+  });
+
+  it.each([
+    ['is an error', line({ error: { status: 500, detail: 'storage is gone' } }), { kind: 'refused', status: 500, detail: 'storage is gone' }],
+    ['is not JSON', 'oops\n', /not JSON: oops/],
+  ])('writes the entry of a stream whose first line %s', async (_name, firstLine, outcome) => {
+    const path = file();
+    wireLog.init(() => ({ ...settings, file: path }));
+    handler = (_req, res) => { ndjson(res).write(firstLine); };
+    if (outcome instanceof RegExp) await expect(open()).rejects.toThrow(outcome);
+    else expect(await open()).toEqual(outcome);
+    await vi.waitFor(async () => {
+      await wireLog.close();
+      expect(entries(path)).toHaveLength(1);
+    });
+    expect(entries(path)[0]).toMatchObject({ status: 200, responseBody: firstLine, error: 'closed by Horizon' });
   });
 });

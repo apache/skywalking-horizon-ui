@@ -55,7 +55,7 @@ import type {
 import type { AuthDeps } from '../../user/middleware.js';
 import { requireAuth } from '../../user/middleware.js';
 import {  graphqlPost, buildOapOpts, type GraphqlOptions } from '../../client/graphql.js';
-import { openOapStream } from '../../client/stream-query.js';
+import { openOapStream, type StreamCompletion } from '../../client/stream-query.js';
 import { clientGone } from '../client-gone.js';
 import {
   overFetchSize,
@@ -322,22 +322,26 @@ interface StreamedTraces {
  *
  * Rows that arrived before a failure are kept and the reason is returned with
  * them. With no row there is nothing to keep, and the failure is thrown.
+ *
+ * Read over two lifecycle stages, a trace can be in two rows, and the second may
+ * be beyond this page. Unless the page is the whole result, its rows therefore
+ * come without spans, and a trace is read by its id when it is opened.
  */
 async function readStreamedTraces(
   opts: GraphqlOptions,
   condition: Record<string, unknown>,
+  paging: OapPaging,
 ): Promise<StreamedTraces | null> {
   const answer = await openOapStream<{ traceId: string; spans: NativeSpan[] }>(opts, 'traces', { condition });
   if (answer.kind === 'unavailable') return null;
   if (answer.kind === 'refused') throw new Error(answer.detail);
   const spansOf: NativeSpan[][] = [];
   const byTraceId = new Map<string, NativeSpan[]>();
-  let hasNext = false;
+  let completion: StreamCompletion | undefined;
   let incomplete: string | undefined;
   try {
     for await (const batch of answer.batches) {
       for (const row of batch.rows) {
-        // Two lifecycle stages each hold a part of the same trace.
         const earlier = answer.header.idsMayRepeat ? byTraceId.get(row.traceId) : undefined;
         if (earlier) {
           for (const span of row.spans) earlier.push(span);
@@ -346,13 +350,16 @@ async function readStreamedTraces(
         spansOf.push(row.spans);
         byTraceId.set(row.traceId, row.spans);
       }
-      hasNext = batch.completion === 'LIMIT_REACHED';
+      completion = batch.completion;
     }
   } catch (err) {
     if (spansOf.length === 0) throw err;
     incomplete = err instanceof Error ? err.message : String(err);
   }
-  return { traces: spansOf.map(wholeTraceRow), hasNext, ...(incomplete ? { incomplete } : {}) };
+  const traces = spansOf.map(wholeTraceRow);
+  const isWholeResult = paging.pageNum === 1 && completion === 'EXHAUSTED';
+  if (answer.header.idsMayRepeat && !isWholeResult) for (const t of traces) delete t.spans;
+  return { traces, hasNext: completion === 'LIMIT_REACHED', ...(incomplete ? { incomplete } : {}) };
 }
 
 export async function fetchNativeList(
@@ -394,7 +401,7 @@ export async function fetchNativeList(
   // Whole traces unless OAP turns out to answer with segments.
   let api: TraceQueryApi = 'queryTraces';
   try {
-    const streamed = await readStreamedTraces(opts, condition(paging));
+    const streamed = await readStreamedTraces(opts, condition(paging), paging);
     if (streamed) return { source: 'native', api, streamed: true, ...streamed, reachable: true };
     api = await detectTraceQueryApi(opts);
     if (api === 'queryTraces') {

@@ -962,26 +962,24 @@ export function visualizationTools(ctx: ToolContext): StructuredToolInterface[] 
         offsetMinutes,
         cfgTraceCap,
       );
-      // v2 rows carry inline spans; v1 rows have none, so each is hydrated with
-      // a per-trace fetch — the compatibility lives HERE, inside Horizon, so a
-      // v1 deployment's waterfall replays offline exactly like a v2 one and
-      // nothing downstream has to know which protocol answered.
-      if (native.api === 'queryBasicTraces') {
-        // v1 rows are SEGMENT-shaped: several rows can share one traceId, so
-        // fetch each distinct trace once and share its spans across its rows.
-        const spansByTrace = new Map<string, NativeSpan[]>();
-        for (const t of native.traces) {
-          const tid = t.traceIds[0];
-          if (!tid) continue;
-          let spans = spansByTrace.get(tid);
-          if (!spans) {
-            spans = await fetchNativeTraceSpans(ctx.opts, tid);
-            spansByTrace.set(tid, spans);
-          }
-          t.spans = spans;
+      native.traces = native.traces.slice(0, maxTraces);
+      // v2 rows carry inline spans, unless a storage stage may hold more of the
+      // trace; v1 rows have none. A row without them is hydrated with a
+      // per-trace fetch — the compatibility lives HERE, inside Horizon, so every
+      // deployment's waterfall replays offline alike and nothing downstream has
+      // to know which protocol answered.
+      // v1 rows are SEGMENT-shaped: several rows can share one traceId, so
+      // fetch each distinct trace once and share its spans across its rows.
+      const spansByTrace = new Map<string, NativeSpan[]>();
+      for (const t of native.traces) {
+        const tid = t.traceIds[0];
+        if (t.spans || !tid) continue;
+        let spans = spansByTrace.get(tid);
+        if (!spans) {
+          spans = await fetchNativeTraceSpans(ctx.opts, tid);
+          spansByTrace.set(tid, spans);
         }
-      } else {
-        native.traces = native.traces.slice(0, maxTraces);
+        t.spans = spans;
       }
       const replayData: TraceListResponse = { generatedAt: Date.now(), source: 'native', native };
       ctx.emitTraces({
