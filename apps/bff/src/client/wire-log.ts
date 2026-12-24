@@ -30,7 +30,8 @@ import { logger } from '../logger.js';
  * Coverage comes from wrapping fetch at the OAP boundary with
  * {@link wireFetch} — the GraphQL client, the Zipkin client, the
  * config-dump probes, and every api-client admin-REST client (via
- * `buildOapClients`). LLM-provider traffic is deliberately NOT wired
+ * `buildOapClients`) — or with {@link wireFetchStream} for a body that is
+ * read while OAP still writes it. LLM-provider traffic is deliberately NOT wired
  * through this: the wire log is an OAP troubleshooting tool and must
  * never see the AI api key.
  */
@@ -232,4 +233,86 @@ export function wireFetch(f: FetchLike): FetchLike {
       headers: res.headers,
     });
   };
+}
+
+/**
+ * {@link wireFetch} for a response that is read while OAP still writes it.
+ *
+ * The body passes through as it arrives; holding it, as {@link wireFetch} does,
+ * would keep a stream that follows a container silent until it ends. The entry
+ * is written when the exchange is over, with the first `maxBodyChars` of what
+ * passed, so a stream that is still open is not in the file yet.
+ */
+export function wireFetchStream(f: FetchLike): FetchLike {
+  return async (input, init) => {
+    const s = wireLog.settings();
+    if (!s?.enabled) return f(input, init);
+    const started = Date.now();
+    const base = {
+      ts: new Date(started).toISOString(),
+      method: (init?.method ?? 'GET').toUpperCase(),
+      url: String(input),
+      requestHeaders: headersToRecord(init?.headers, s.redactAuthHeaders),
+      requestBody: truncate(bodyText(init?.body), s.maxBodyChars),
+    };
+    let res: Response;
+    try {
+      res = await f(input, init);
+    } catch (err) {
+      wireLog.record({ ...base, elapsedMs: Date.now() - started, error: errorText(err) });
+      throw err;
+    }
+    const decoder = new TextDecoder();
+    let head = '';
+    let bytes = 0;
+    let recorded = false;
+    const record = (error?: string): void => {
+      // A cancel while a read is pending ends both, and the exchange is one entry.
+      if (recorded) return;
+      recorded = true;
+      const cut = head.length > s.maxBodyChars;
+      wireLog.record({
+        ...base,
+        status: res.status,
+        elapsedMs: Date.now() - started,
+        responseHeaders: headersToRecord(res.headers, s.redactAuthHeaders),
+        ...(s.maxBodyChars > 0 && bytes > 0
+          ? { responseBody: cut ? `${head.slice(0, s.maxBodyChars)}…[truncated, ${bytes} bytes total]` : head }
+          : {}),
+        ...(error ? { error } : {}),
+      });
+    };
+    if (!res.body) {
+      record();
+      return res;
+    }
+    const reader = res.body.getReader();
+    const passing = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        try {
+          const { value, done } = await reader.read();
+          if (done) {
+            record();
+            controller.close();
+            return;
+          }
+          bytes += value.byteLength;
+          if (head.length <= s.maxBodyChars) head += decoder.decode(value, { stream: true });
+          controller.enqueue(value);
+        } catch (err) {
+          record(errorText(err));
+          controller.error(err);
+        }
+      },
+      async cancel(reason) {
+        record('closed by Horizon');
+        await reader.cancel(reason);
+      },
+    }, { highWaterMark: 0 });
+    return new Response(passing, { status: res.status, statusText: res.statusText, headers: res.headers });
+  };
+}
+
+function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
 }

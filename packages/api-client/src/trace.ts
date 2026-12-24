@@ -352,9 +352,10 @@ export interface TraceListRow {
  *  `queryTrace`-by-id path, and `queryTraces` embeds the spans outright. */
 export interface NativeTraceListRow extends TraceListRow {
   segmentId: string;
-  /** Only populated when the BFF served the list via `queryTraces`
-   *  (spans inline). `queryBasicTraces` returns these undefined; the
-   *  SPA fetches detail on demand via the trace-by-id endpoint. */
+  /** The whole trace, when the list brought it. Absent from a
+   *  `queryBasicTraces` row, and from a streamed one when the trace may lie in
+   *  two storage stages: the SPA then fetches detail on demand
+   *  via the trace-by-id endpoint. */
   spans?: NativeSpan[];
 }
 
@@ -367,7 +368,13 @@ export interface NativeTraceListResponse {
    *  whether list rows already carry spans (`queryTraces`) or need a
    *  follow-up `queryTrace` fetch (`queryBasicTraces`). */
   api: TraceQueryApi;
+  /** The list was asked of OAP's streaming query API, which returns what
+   *  `queryTraces` returns. Also set when that query failed. */
+  streamed?: boolean;
   traces: NativeTraceListRow[];
+  /** Why the page is not complete: OAP or its storage failed after the traces
+   *  here had arrived. They are whole; others may be missing. */
+  incomplete?: string;
   /** OAP holds at least one more trace after this page — the list was capped
    *  by the operator's limit. `TraceBrief` carries no total, so this says
    *  there IS more, never how much more. */

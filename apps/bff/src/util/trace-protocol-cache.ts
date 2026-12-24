@@ -55,6 +55,7 @@ interface ProbeOpts {
   /** Optional basic-auth — same shape as GraphqlOptions so call
    *  sites can pass the same `opts` object through. */
   auth?: { username: string; password: string };
+  signal?: AbortSignal;
 }
 
 const PROBE_QUERY = /* GraphQL */ `
@@ -79,7 +80,9 @@ export async function detectTraceQueryApi(opts: ProbeOpts): Promise<TraceQueryAp
   } catch {
     // Probe failed — an OAP without the field errors the GraphQL out.
     // Cache `queryBasicTraces` (works on every backend) so we don't
-    // re-probe on every list call.
+    // re-probe on every list call. A probe the caller abandoned measured
+    // nothing, so it answers only that caller.
+    if (opts.signal?.aborted) return api;
   }
   cache.set(opts.queryUrl, { api, expiresAt: now + CACHE_TTL_MS });
   return api;

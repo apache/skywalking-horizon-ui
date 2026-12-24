@@ -253,6 +253,11 @@ function currentEntity(): ExploreEntity | null {
   };
 }
 
+// The run that is out, one at a time: Run query is disabled until it ends.
+// Aborted when nobody waits for it any more.
+let inFlight: AbortController | null = null;
+onUnmounted(() => inFlight?.abort());
+
 // ── zipkin entity (raw service universe — no layer, no id) ────────────
 const zipkinService = ref<string>('');
 const zipkinRemote = ref<string>('');
@@ -260,6 +265,7 @@ const zipkinSpan = ref<string>('');
 // Switching the source resets the result, the detail and any trace id: the
 // two stores' ids are different things.
 watch(traceSource, () => {
+  inFlight?.abort();
   cond.traceId = '';
   zipkinTraceIds.value = [];
   missingTraceIds.value = [];
@@ -508,8 +514,10 @@ async function runQuery(): Promise<void> {
         ? { endTs: w.endMs, lookback: w.endMs - w.startMs }
         : { endTs: Date.now(), lookback: (w.windowMinutes ?? 30) * 60_000 };
   }
+  const { signal } = (inFlight = new AbortController());
   try {
-    const res = await bffClient.explore.query(req);
+    const res = await bffClient.explore.query(req, signal);
+    if (signal.aborted) return;
     if (res.kind === 'trace' && res.traceSource === 'native') {
       native.value = res.native;
       zipkinRows.value = [];
@@ -525,6 +533,7 @@ async function runQuery(): Promise<void> {
       if (!res.zipkin.reachable) errorMsg.value = res.zipkin.error ?? t('OAP unreachable');
     }
   } catch (e) {
+    if (signal.aborted) return;
     errorMsg.value = e instanceof Error ? e.message : String(e);
     native.value = null;
     zipkinRows.value = [];
@@ -574,6 +583,7 @@ function clearBrush(): void { brushedKeys.value = []; }
 // Zipkin always returns whole traces, so the banner is native-only.
 const isSegmentList = computed(() => !isZipkin.value && native.value?.api === 'queryBasicTraces');
 const traceApiLabel = computed(() => (native.value?.api === 'queryTraces' ? 'v2' : 'v1'));
+const traceApiName = computed(() => (native.value?.streamed ? '/query/stream/traces' : native.value?.api));
 const showApiBanner = computed(() => hasQueried.value && !isZipkin.value && !!native.value?.reachable);
 
 // ── detail (reuses the shared trace-detail card + GET /api/trace/:id) ─
@@ -868,13 +878,17 @@ useEscapeToClose(() => selectedTraceId.value !== null, closeDetail);
 
       <div v-if="showApiBanner" class="iq-api-banner">
         {{ t('This OAP serves traces via') }} <b>{{ t('Trace Query {label} API', { label: traceApiLabel }) }}</b>
-        (<code>{{ native?.api }}</code>).
+        (<code>{{ traceApiName }}</code>).
         <template v-if="isSegmentList">
           {{ t('Each row is a trace') }} <b>{{ t('segment') }}</b> — {{ t('click one to fetch its full trace.') }}
         </template>
-        <template v-else>
+        <template v-else-if="native?.traces.every((tr) => tr.spans)">
           {{ t('Full traces are returned inline.') }}
         </template>
+      </div>
+
+      <div v-if="native?.incomplete" class="iq-err iq-incomplete">
+        {{ t('OAP stopped before the end, so traces may be missing.') }} {{ native.incomplete }}
       </div>
 
       <div class="iq-result">
@@ -1038,6 +1052,7 @@ useEscapeToClose(() => selectedTraceId.value !== null, closeDetail);
 .iq-empty, .iq-err { padding: 24px; text-align: center; color: var(--sw-fg-3); font-size: 12px; }
 .iq-empty.sm { padding: 14px; }
 .iq-err { color: var(--sw-err); }
+.iq-incomplete { padding: 7px 12px; text-align: left; font-size: 11px; border: 1px solid var(--sw-line); border-radius: 6px; background: var(--sw-bg-2); }
 .iq-list-card { padding: 0; display: flex; flex-direction: column; min-height: 0; max-height: calc(100vh - 80px); overflow: hidden; }
 .iq-list-head { display: flex; align-items: baseline; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--sw-line); flex: 0 0 auto; }
 .iq-list-head h4 { margin: 0; font-size: 12px; font-weight: 600; color: var(--sw-fg-0); }

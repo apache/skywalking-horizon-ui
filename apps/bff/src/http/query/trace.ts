@@ -28,9 +28,10 @@
  * slot. The UI renders two tables side-by-side; there's no field
  * mapping between the two — zipkin spans keep their zipkin shape.
  *
- * The native query (`queryTraces` vs `queryBasicTraces`) is
- * auto-detected via {@link detectTraceQueryApi} — the caller doesn't
- * need to know which one the OAP backend answers with.
+ * A native list is read from OAP's streaming query API when OAP and its
+ * storage offer it, and from GraphQL otherwise, where the query
+ * (`queryTraces` vs `queryBasicTraces`) is auto-detected via
+ * {@link detectTraceQueryApi}. The caller gets the same rows either way.
  */
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -39,8 +40,10 @@ import type {
   NativeSpan,
   NativeTraceDetailResponse,
   NativeTraceListResponse,
+  NativeTraceListRow,
   TraceDetailResponse,
   TraceListResponse,
+  TraceQueryApi,
   TraceQueryOrder,
   TraceQueryState,
   TraceSource,
@@ -52,6 +55,8 @@ import type {
 import type { AuthDeps } from '../../user/middleware.js';
 import { requireAuth } from '../../user/middleware.js';
 import {  graphqlPost, buildOapOpts, type GraphqlOptions } from '../../client/graphql.js';
+import { openOapStream, type StreamCompletion } from '../../client/stream-query.js';
+import { clientGone } from '../client-gone.js';
 import {
   overFetchSize,
   readPage,
@@ -285,6 +290,81 @@ function buildTraceCondition(
   };
 }
 
+/** The list row of a whole trace, from its spans. The stream names the trace
+ *  itself, also one it found no spans for; `queryTraces` does not. */
+export function wholeTraceRow(spans: NativeSpan[], traceId?: string): NativeTraceListRow {
+  // The spans are flat across all segments; every segment's entry span
+  // has parentSpanId === -1, so match the global root by its empty refs —
+  // else a downstream callee can win.
+  const root = spans.find((s) => s.parentSpanId === -1 && s.refs.length === 0) ?? spans[0];
+  const ids = Array.from(new Set([...(traceId ? [traceId] : []), ...spans.map((s) => s.traceId)]));
+  return {
+    key: root?.segmentId ?? ids[0] ?? '',
+    segmentId: root?.segmentId ?? '',
+    endpointNames: root?.endpointName ? [root.endpointName] : [],
+    duration: root ? root.endTime - root.startTime : 0,
+    start: root ? String(root.startTime) : '',
+    isError: spans.some((s) => s.isError),
+    traceIds: ids,
+    spans,
+  };
+}
+
+interface StreamedTraces {
+  traces: NativeTraceListRow[];
+  hasNext: boolean;
+  incomplete?: string;
+}
+
+/**
+ * One page of whole traces from the stream, or null when this OAP or its
+ * storage does not stream them. The stream says itself whether a next page
+ * exists, so it is asked for exactly the page.
+ *
+ * Rows that arrived before a failure are kept and the reason is returned with
+ * them. With no row there is nothing to keep, and the failure is thrown.
+ *
+ * Read over two lifecycle stages, a trace can be in two rows. Joined here, it
+ * still lacks the attached events of a span in the other row, and the second row
+ * may be beyond this page. A trace that is not surely whole comes without its
+ * spans, so it is read by its id when it is opened.
+ */
+async function readStreamedTraces(
+  opts: GraphqlOptions,
+  condition: Record<string, unknown>,
+  paging: OapPaging,
+): Promise<StreamedTraces | null> {
+  const answer = await openOapStream<{ traceId: string; spans: NativeSpan[] }>(opts, 'traces', { condition });
+  if (answer.kind === 'unavailable') return null;
+  if (answer.kind === 'refused') throw new Error(answer.detail);
+  const found = new Map<string, { spans: NativeSpan[]; isJoined: boolean }>();
+  let completion: StreamCompletion | undefined;
+  let incomplete: string | undefined;
+  try {
+    for await (const batch of answer.batches) {
+      for (const row of batch.rows) {
+        const earlier = found.get(row.traceId);
+        if (earlier) {
+          for (const span of row.spans) earlier.spans.push(span);
+          earlier.isJoined = true;
+        } else found.set(row.traceId, { spans: row.spans, isJoined: false });
+      }
+      completion = batch.completion;
+    }
+  } catch (err) {
+    if (found.size === 0) throw err;
+    incomplete = err instanceof Error ? err.message : String(err);
+  }
+  const isWholeResult = paging.pageNum === 1 && completion === 'EXHAUSTED';
+  const mayGoOn = answer.header.idsMayRepeat && !isWholeResult;
+  const traces = [...found].map(([traceId, { spans, isJoined }]) => {
+    const row = wholeTraceRow(spans, traceId);
+    if (isJoined || mayGoOn || spans.length === 0) delete row.spans;
+    return row;
+  });
+  return { traces, hasNext: completion === 'LIMIT_REACHED', ...(incomplete ? { incomplete } : {}) };
+}
+
 export async function fetchNativeList(
   opts: GraphqlOptions,
   body: TraceListBody,
@@ -292,7 +372,6 @@ export async function fetchNativeList(
   offsetMinutes: number,
   maxPageSize: number,
 ): Promise<NativeTraceListResponse> {
-  const api = await detectTraceQueryApi(opts);
   // Explicit start+end takes precedence over windowMinutes, falling back to the
   // rolling default when the explicit range is invalid. A trace id takes no
   // default: the protocol accepts either, so it is looked up with no window
@@ -310,7 +389,7 @@ export async function fetchNativeList(
   // `TraceQueryCondition.serviceId` is nullable, so the query would widen to
   // every service in the window and the rows would read as this service's.
   if (scope.kind === 'incomplete') {
-    return { source: 'native', api, traces: [], hasNext: false, reachable: false, error: scope.message };
+    return { source: 'native', api: await detectTraceQueryApi(opts), traces: [], hasNext: false, reachable: false, error: scope.message };
   }
   const serviceId = scope.kind === 'service' ? scope.service.id : null;
   // OAP forwards `pageSize` straight to storage as a LIMIT
@@ -322,26 +401,17 @@ export async function fetchNativeList(
   };
   const condition = (p: OapPaging): Record<string, unknown> =>
     buildTraceCondition(body, serviceId, window, coldStage, p);
+  // Whole traces unless OAP turns out to answer with segments.
+  let api: TraceQueryApi = 'queryTraces';
+  let streamed = true;
   try {
+    const read = await readStreamedTraces(opts, condition(paging), paging);
+    if (read) return { source: 'native', api, streamed, ...read, reachable: true };
+    streamed = false;
+    api = await detectTraceQueryApi(opts);
     if (api === 'queryTraces') {
       const page = await readPage<{ spans: NativeSpan[] }>(opts, TRACES_PAGE, condition, paging);
-      const traces = page.rows.map((t) => {
-        // v2 spans are flat across all segments; every segment's entry span
-        // has parentSpanId === -1, so match the global root by its empty refs
-        // (booster-ui does the same) — else a downstream callee can win.
-        const root = t.spans.find((s) => s.parentSpanId === -1 && s.refs.length === 0) ?? t.spans[0];
-        const ids = Array.from(new Set(t.spans.map((s) => s.traceId)));
-        return {
-          key: root?.segmentId ?? ids[0] ?? '',
-          segmentId: root?.segmentId ?? '',
-          endpointNames: root?.endpointName ? [root.endpointName] : [],
-          duration: root ? root.endTime - root.startTime : 0,
-          start: root ? String(root.startTime) : '',
-          isError: t.spans.some((s) => s.isError),
-          traceIds: ids,
-          spans: t.spans,
-        };
-      });
+      const traces = page.rows.map((t) => wholeTraceRow(t.spans));
       return { source: 'native', api, traces, hasNext: page.hasNext, reachable: true };
     }
     const page = await readPage<{
@@ -366,6 +436,7 @@ export async function fetchNativeList(
     return {
       source: 'native',
       api,
+      ...(streamed ? { streamed } : {}),
       traces: [],
       hasNext: false,
       reachable: false,
@@ -467,7 +538,7 @@ export function registerTraceRoutes(app: FastifyInstance, deps: TraceRouteDeps):
         }
         stores = traceStoresFor(eff.template);
       }
-      const opts = buildOapOpts(deps.config.current, deps.fetch);
+      const opts = buildOapOpts(deps.config.current, deps.fetch, clientGone(reply));
       const offset = await getServerOffsetMinutes(deps.config, deps.fetch);
       const maxPageSize = deps.config.current.performance.limits.maxPageSize.traces;
 

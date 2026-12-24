@@ -66,7 +66,7 @@ import { overFetchSize, takeOverFetched } from '../../../../logic/paging/read-pa
 // client/graphqlPost — the load-bearing rule holds. They live in http/query only
 // because their trace core (detectTraceQueryApi / TraceListBody / fetchZipkinList)
 // is entangled there; a move to logic/oap would relocate that whole core.
-import { fetchNativeList, fetchNativeTraceSpans } from '../../../../http/query/trace.js';
+import { fetchNativeList, fetchNativeTraceSpans, wholeTraceRow } from '../../../../http/query/trace.js';
 import { fetchLogs } from '../../../../http/query/log.js';
 import { fetchBrowserErrors } from '../../../../http/query/browser-errors.js';
 import { getServerOffsetMinutes, fmtSecond } from '../../../../util/window.js';
@@ -962,26 +962,26 @@ export function visualizationTools(ctx: ToolContext): StructuredToolInterface[] 
         offsetMinutes,
         cfgTraceCap,
       );
-      // v2 rows carry inline spans; v1 rows have none, so each is hydrated with
-      // a per-trace fetch — the compatibility lives HERE, inside Horizon, so a
-      // v1 deployment's waterfall replays offline exactly like a v2 one and
-      // nothing downstream has to know which protocol answered.
-      if (native.api === 'queryBasicTraces') {
-        // v1 rows are SEGMENT-shaped: several rows can share one traceId, so
-        // fetch each distinct trace once and share its spans across its rows.
-        const spansByTrace = new Map<string, NativeSpan[]>();
-        for (const t of native.traces) {
-          const tid = t.traceIds[0];
-          if (!tid) continue;
-          let spans = spansByTrace.get(tid);
-          if (!spans) {
-            spans = await fetchNativeTraceSpans(ctx.opts, tid);
-            spansByTrace.set(tid, spans);
-          }
-          t.spans = spans;
+      native.traces = native.traces.slice(0, maxTraces);
+      // v2 rows carry inline spans, unless a storage stage may hold more of the
+      // trace; v1 rows have none. A row without them is hydrated with a
+      // per-trace fetch — the compatibility lives HERE, inside Horizon, so every
+      // deployment's waterfall replays offline alike and nothing downstream has
+      // to know which protocol answered.
+      // v1 rows are SEGMENT-shaped: several rows can share one traceId, so
+      // fetch each distinct trace once and share its spans across its rows.
+      const spansByTrace = new Map<string, NativeSpan[]>();
+      for (const t of native.traces) {
+        const tid = t.traceIds[0];
+        if (t.spans || !tid) continue;
+        let spans = spansByTrace.get(tid);
+        if (!spans) {
+          spans = await fetchNativeTraceSpans(ctx.opts, tid);
+          spansByTrace.set(tid, spans);
         }
-      } else {
-        native.traces = native.traces.slice(0, maxTraces);
+        // Without its spans, a v2 row was summed up from a part of the trace.
+        if (native.api !== 'queryTraces') t.spans = spans;
+        else if (spans.length > 0) Object.assign(t, wholeTraceRow(spans));
       }
       const replayData: TraceListResponse = { generatedAt: Date.now(), source: 'native', native };
       ctx.emitTraces({
@@ -993,7 +993,8 @@ export function visualizationTools(ctx: ToolContext): StructuredToolInterface[] 
         replayData,
       });
       if (!native.reachable) return `Traces for ${service} are unavailable (${native.error ?? 'unreachable'}).`;
-      return `Captured ${native.traces.length} native trace(s) for ${service} (${native.api === 'queryBasicTraces' ? 'v1' : 'v2'}). The operator can browse the frozen list and open a span waterfall in the chat.`;
+      const missing = native.incomplete ? ` The list is incomplete: OAP stopped before the end (${native.incomplete}).` : '';
+      return `Captured ${native.traces.length} native trace(s) for ${service} (${native.api === 'queryBasicTraces' ? 'v1' : 'v2'}).${missing} The operator can browse the frozen list and open a span waterfall in the chat.`;
     },
     {
       name: 'show_traces',

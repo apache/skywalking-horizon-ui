@@ -292,3 +292,64 @@ describe('Trace inspect — opening a native trace reads it only when the list d
     expect(bff.readById).toEqual(['abc.1.2']);
   });
 });
+
+describe('Trace inspect — a list OAP stopped before the end', () => {
+  it('says so over the list and over a trace opened from it', async () => {
+    const complete = nativeAnswer('queryTraces', [span('abc.1.2', '/in-the-list')]);
+    const bff = fakeBff((body) => {
+      const res = complete(body) as { native: Record<string, unknown> };
+      return { ...res, native: { ...res.native, incomplete: 'storage is gone' } };
+    });
+    vi.stubGlobal('fetch', bff.fetchSpy);
+    const w = await mountInspect();
+    await pick(w, 'Trace ID');
+    await nativeIdInput(w).setValue('abc.1.2');
+    await run(w);
+    const note = 'OAP stopped before the end, so traces may be missing. storage is gone';
+    expect(w.get('.iq-incomplete').text()).toBe(note);
+
+    await w.get('.tr-row-card').trigger('click');
+    await flushPromises();
+    expect(w.findComponent(TraceDetailCard).exists()).toBe(true);
+    expect(w.get('.iq-incomplete').text()).toBe(note);
+  });
+});
+
+describe('Trace inspect — a query nobody waits for', () => {
+  /** Runs a native query that BFF answers only when told to. */
+  async function runPending() {
+    let signal: AbortSignal | null | undefined;
+    let answerIt: (res: Response) => void = () => {};
+    vi.stubGlobal('fetch', vi.fn((input: string | URL | Request, init?: RequestInit) => {
+      if (new URL(String(input), 'http://ui').pathname !== '/api/explore/query') return Promise.resolve(jsonResponse({}));
+      signal = init?.signal;
+      return new Promise<Response>((resolve) => { answerIt = resolve; });
+    }));
+    const w = await mountInspect();
+    await pick(w, 'Trace ID');
+    await nativeIdInput(w).setValue('abc.1.2');
+    await run(w);
+    expect(signal?.aborted).toBe(false);
+    return { w, signal: signal!, answerIt };
+  }
+
+  it('is cancelled when the page is left', async () => {
+    const { w, signal } = await runPending();
+    w.unmount();
+    wrapper = null;
+    expect(signal.aborted).toBe(true);
+  });
+
+  it('is cancelled when the source is switched, and its answer is not shown under the other one', async () => {
+    const { w, signal, answerIt } = await runPending();
+    await pick(w, 'Zipkin');
+    expect(signal.aborted).toBe(true);
+
+    const late = nativeAnswer('queryTraces', [span('abc.1.2', '/late')])({ traceId: 'abc.1.2' }) as { native: object };
+    answerIt(jsonResponse({ ...late, native: { ...late.native, incomplete: 'storage is gone' } }));
+    await flushPromises();
+    expect(w.find('.iq-incomplete').exists()).toBe(false);
+    expect(w.find('.tr-row-card').exists()).toBe(false);
+    expect(w.find('.iq-err').exists()).toBe(false);
+  });
+});

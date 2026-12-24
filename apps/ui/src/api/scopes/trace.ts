@@ -50,11 +50,14 @@ export class TraceApi {
       /** Admin preview: the operator's draft `traces` block (JSON string). */
       previewConfig?: string;
     } = {},
+    signal?: AbortSignal,
   ): Promise<TraceListResponse> {
     return this.bff.request<TraceListResponse>(
       'POST',
       `/api/layer/${encodeURIComponent(layerKey)}/traces`,
       body,
+      undefined,
+      signal,
     );
   }
 

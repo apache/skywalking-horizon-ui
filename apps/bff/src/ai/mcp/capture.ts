@@ -53,6 +53,8 @@ export interface CaptureDeps {
   requestAccess?: RequestAccess;
   windowMinutes: number;
   step: CaptureStep;
+  /** Fires when the caller has gone, so its reads stop in OAP too. */
+  signal?: AbortSignal;
 }
 
 export interface CapturedRun {
@@ -79,7 +81,7 @@ export function createCaptureContext(deps: CaptureDeps): CapturedRun {
     config: deps.config,
     fetch: deps.fetch,
     uiTemplateClient: deps.uiTemplateClient,
-    opts: buildOapOpts(cfg, deps.fetch),
+    opts: buildOapOpts(cfg, deps.fetch, deps.signal),
     window,
     range: { startMs, endMs, step: deps.step },
     bulkSize: cfg.performance.bulk.dashboard.bulkSize,

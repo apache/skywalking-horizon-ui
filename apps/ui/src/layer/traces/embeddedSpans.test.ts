@@ -77,7 +77,7 @@ function jsonResponse(payload: unknown): Response {
 }
 
 /** A BFF that lists `traces` through `api`, recording the ids read one by one. */
-function fakeBff(api: 'queryTraces' | 'queryBasicTraces', traces: NativeTraceListRow[]) {
+function fakeBff(api: 'queryTraces' | 'queryBasicTraces', traces: NativeTraceListRow[], incomplete?: string) {
   const readById: string[] = [];
   const fetchSpy = vi.fn(async (input: string | URL | Request) => {
     const path = new URL(String(input), 'http://ui').pathname;
@@ -88,7 +88,7 @@ function fakeBff(api: 'queryTraces' | 'queryBasicTraces', traces: NativeTraceLis
       return jsonResponse({
         generatedAt: 0,
         source: 'native',
-        native: { source: 'native', api, traces, hasNext: false, reachable: true },
+        native: { source: 'native', api, traces, hasNext: false, reachable: true, ...(incomplete ? { incomplete } : {}) },
       });
     }
     if (path.startsWith('/api/trace/')) {
@@ -163,16 +163,18 @@ describe('Traces tab — opening a trace reads it only when the list did not bri
     await open(w, 1);
     expect(shownSpans(w)).toEqual(['/in-the-list/second']);
 
+    expect(w.text()).toContain('Full traces are returned inline.');
     expect(bff.readById).toEqual([]);
   });
 
-  it('reads a queryBasicTraces row by its trace id', async () => {
-    const bff = fakeBff('queryBasicTraces', [row('first')]);
+  it.each(['queryBasicTraces', 'queryTraces'] as const)('reads a %s row without spans by its trace id', async (api) => {
+    const bff = fakeBff(api, [row('first')]);
     vi.stubGlobal('fetch', bff.fetchSpy);
     const w = await runTracesTab();
 
     await open(w, 0);
 
+    expect(w.text()).not.toContain('Full traces are returned inline.');
     expect(bff.readById).toEqual(['first']);
     expect(shownSpans(w)).toEqual(['/read-by-id']);
   });
@@ -190,6 +192,15 @@ describe('Traces tab — opening a trace reads it only when the list did not bri
 
     expect(bff.readById).toEqual(['other']);
     expect(shownSpans(w)).toEqual(['/read-by-id']);
+  });
+});
+
+describe('Traces tab — a list OAP stopped before the end', () => {
+  it('says so over the traces that arrived', async () => {
+    vi.stubGlobal('fetch', fakeBff('queryTraces', [row('first', { spans: [span('first', '/a')] })], 'storage is gone').fetchSpy);
+    const w = await runTracesTab();
+    expect(w.findAll('.tr-row-card')).toHaveLength(1);
+    expect(w.get('.banner.err').text()).toMatch(/^OAP stopped before the end, so traces may be missing\.\s+storage is gone$/);
   });
 });
 

@@ -32,6 +32,7 @@ import type { FetchLike, UITemplateClient } from '@skywalking-horizon-ui/api-cli
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { AuthDeps } from '../../user/middleware.js';
 import { requireAuth } from '../../user/middleware.js';
+import { clientGone } from '../../http/client-gone.js';
 import { getServerOffsetMinutes } from '../../util/window.js';
 import { SECURITY_HEADERS, API_CACHE_CONTROL } from '../../util/security-headers.js';
 import { createMcpServer, surfaceFor } from './server.js';
@@ -175,6 +176,7 @@ export function registerMcpRoutes(app: FastifyInstance, deps: McpRouteDeps): voi
         subject: req.session ?? { roles: [] },
         offsetMinutes: needsTime ? await getServerOffsetMinutes(deps.config, deps.fetch) : 0,
         access: deps.access,
+        signal: clientGone(reply),
       },
       surface,
       deps.version,

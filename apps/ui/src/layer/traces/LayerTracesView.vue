@@ -349,6 +349,7 @@ const { native, isFetching, refetch, error: listError } = useLayerTraces(layerKe
 // browse + detail views so operators always know what a row is.
 const isSegmentList = computed(() => native.value?.api === 'queryBasicTraces');
 const traceApiLabel = computed(() => (native.value?.api === 'queryTraces' ? 'v2' : 'v1'));
+const traceApiName = computed(() => (native.value?.streamed ? '/query/stream/traces' : native.value?.api));
 const showApiBanner = computed(() => hasQueried.value && !!native.value?.reachable);
 const listRefusal = computed(() => (hasQueried.value ? permissionDeniedText(listError.value) : null));
 
@@ -756,13 +757,18 @@ useEscapeToClose(() => selectedTraceId.value !== null, closeDetail);
       {{ native.error }}
     </div>
 
+    <div v-if="native?.incomplete" class="banner err">
+      <strong>{{ t('OAP stopped before the end, so traces may be missing.') }}</strong>
+      {{ native.incomplete }}
+    </div>
+
     <div v-if="showApiBanner" class="tr-api-banner">
       {{ t('This OAP serves traces via') }} <b>{{ t('Trace Query {label} API', { label: traceApiLabel }) }}</b>
-      (<code>{{ native?.api }}</code>).
+      (<code>{{ traceApiName }}</code>).
       <template v-if="isSegmentList">
         {{ t('Each row is a trace') }} <b>{{ t('segment') }}</b> — {{ t('click one to fetch its full trace.') }}
       </template>
-      <template v-else>
+      <template v-else-if="native?.traces.every((tr) => tr.spans)">
         {{ t('Full traces are returned inline.') }}
       </template>
     </div>

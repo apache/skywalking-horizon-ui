@@ -57,6 +57,7 @@ vi.mock('../../../../logic/services/service-layer-catalog.js', () => ({
 }));
 
 import { visualizationTools } from './tools.js';
+import { forgetStreamAvailability } from '../../../../client/stream-query.js';
 import { runWidgets } from '../../../../logic/dashboard/run.js';
 import { getServiceHierarchy } from '../../../../logic/oap/hierarchy.js';
 import { buildServiceTopology } from '../../../../logic/oap/service-topology.js';
@@ -411,6 +412,58 @@ describe('visualization render tools', () => {
     expect(out).toMatch(/no widget "nope"/i);
     expect(runWidgetsMock).not.toHaveBeenCalled();
     expect(emitFigure).not.toHaveBeenCalled();
+  });
+});
+
+describe('show_traces', () => {
+  const span = { traceId: 't1', segmentId: 's1', spanId: 0, parentSpanId: -1, refs: [], startTime: 1, endTime: 5, endpointName: '/a', isError: false };
+
+  const callee = { ...span, segmentId: 's2', refs: [{ traceId: 't1' }], startTime: 2, endTime: 4, endpointName: '/b', isError: true };
+
+  /** Draws the traces of an OAP whose stream answers with `lines`. */
+  async function draw(byId: unknown[], ...lines: unknown[]) {
+    forgetStreamAvailability();
+    const readById = vi.fn();
+    const emitTraces = vi.fn();
+    const fetch = async (url: string | URL | Request, init?: RequestInit): Promise<Response> => {
+      if (String(url).endsWith('/query/stream/traces')) {
+        return new Response(lines.map((l) => `${JSON.stringify(l)}\n`).join(''), { headers: { 'content-type': 'application/x-ndjson' } });
+      }
+      readById((JSON.parse(String(init?.body)) as { variables: unknown }).variables);
+      return Response.json({ data: { trace: { spans: byId } } });
+    };
+    const { ctx } = mockCtx();
+    Object.assign(ctx, {
+      emitTraces,
+      opts: { queryUrl: 'http://oap.test', timeoutMs: 1_000, fetch },
+      config: { current: { oap: { queryUrl: 'http://oap.test', timeoutMs: 1_000 }, performance: { limits: { maxPageSize: { traces: 10 } } } } },
+      fetch: () => Promise.reject(new Error('no time info')),
+    });
+    const said = String(await byName(ctx).show_traces.invoke({ layer: 'GENERAL', service: 'agent::songs' }));
+    const [spec] = emitTraces.mock.calls[0] as [{ replayData: { native: { traces: Array<{ spans?: unknown[]; endpointNames: string[]; duration: number; isError: boolean }> } } }];
+    return { said, readById, traces: spec.replayData.native.traces };
+  }
+
+  it('captures the spans the list brought, and says when the list is not complete', async () => {
+    const whole = { header: { idsMayRepeat: false } };
+    const cut = await draw([], whole, { trace: { traceId: 't1', spans: [span] } }, { error: { status: 500, detail: 'storage is gone' } });
+    expect(cut.traces.map((t) => t.spans?.length)).toEqual([1]);
+    expect(cut.readById).not.toHaveBeenCalled();
+    expect(cut.said).toContain('The list is incomplete: OAP stopped before the end (storage is gone).');
+  });
+
+  it('reads a trace that may lie in two storage stages, and sums up its row from all of it', async () => {
+    const twoStages = { header: { idsMayRepeat: true } };
+    const drawn = await draw([span, callee], twoStages, { trace: { traceId: 't1', spans: [callee] } }, { trailer: { rows: 1, completion: 'LIMIT_REACHED' } });
+    expect(drawn.readById).toHaveBeenCalledTimes(1);
+    expect(drawn.traces).toMatchObject([{ endpointNames: ['/a'], duration: 4, isError: true, spans: [span, callee] }]);
+    expect(drawn.said).not.toContain('incomplete');
+  });
+
+  it('leaves a trace it could not read without spans, rather than with none', async () => {
+    const drawn = await draw([], { header: { idsMayRepeat: true } }, { trace: { traceId: 't1', spans: [callee] } }, { trailer: { rows: 1, completion: 'LIMIT_REACHED' } });
+    expect(drawn.readById).toHaveBeenCalledTimes(1);
+    expect(drawn.traces[0]).not.toHaveProperty('spans');
   });
 });
 

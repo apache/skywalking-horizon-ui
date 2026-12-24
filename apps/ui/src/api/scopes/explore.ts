@@ -22,7 +22,7 @@ import type { BffClient } from '../client';
 export class ExploreApi {
   constructor(private readonly bff: BffClient) {}
 
-  query(req: ExploreRequest): Promise<ExploreResponse> {
-    return this.bff.request<ExploreResponse>('POST', '/api/explore/query', req);
+  query(req: ExploreRequest, signal?: AbortSignal): Promise<ExploreResponse> {
+    return this.bff.request<ExploreResponse>('POST', '/api/explore/query', req, undefined, signal);
   }
 }
