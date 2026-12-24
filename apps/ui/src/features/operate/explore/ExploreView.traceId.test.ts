@@ -292,3 +292,23 @@ describe('Trace inspect — opening a native trace reads it only when the list d
     expect(bff.readById).toEqual(['abc.1.2']);
   });
 });
+
+describe('Trace inspect — a query nobody waits for', () => {
+  it('is cancelled when the page is left', async () => {
+    let signal: AbortSignal | null | undefined;
+    vi.stubGlobal('fetch', vi.fn((input: string | URL | Request, init?: RequestInit) => {
+      if (new URL(String(input), 'http://ui').pathname !== '/api/explore/query') return Promise.resolve(jsonResponse({}));
+      signal = init?.signal;
+      return new Promise<Response>(() => undefined);
+    }));
+    const w = await mountInspect();
+    await pick(w, 'Trace ID');
+    await nativeIdInput(w).setValue('abc.1.2');
+    await run(w);
+    expect(signal?.aborted).toBe(false);
+
+    w.unmount();
+    wrapper = null;
+    expect(signal?.aborted).toBe(true);
+  });
+});

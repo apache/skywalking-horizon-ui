@@ -472,6 +472,10 @@ function buildZipkinRequest(): ExploreRequest | string {
   };
 }
 
+// One run at a time: Run query is disabled while one is out.
+let inFlight: AbortController | null = null;
+onUnmounted(() => inFlight?.abort());
+
 async function runQuery(): Promise<void> {
   // An id typed but not yet locked in with Enter is part of the lookup too; one
   // the field refused stops the run, with the reason under the field.
@@ -509,7 +513,8 @@ async function runQuery(): Promise<void> {
         : { endTs: Date.now(), lookback: (w.windowMinutes ?? 30) * 60_000 };
   }
   try {
-    const res = await bffClient.explore.query(req);
+    inFlight = new AbortController();
+    const res = await bffClient.explore.query(req, inFlight.signal);
     if (res.kind === 'trace' && res.traceSource === 'native') {
       native.value = res.native;
       zipkinRows.value = [];

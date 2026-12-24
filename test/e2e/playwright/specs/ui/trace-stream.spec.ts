@@ -41,7 +41,7 @@ test('Trace inspect reads its list from the stream', async ({ page, pageErrors }
   await page.goto('/operate/trace-inspect');
   await page.locator('button.iq-run').click();
 
-  await expect(page.locator('.iq-list-card .iq-row').first()).toBeVisible({ timeout: 45_000 });
+  await expect(page.locator('.iq-list-card .tr-row-card').first()).toBeVisible({ timeout: 45_000 });
   await expect(page.locator('.iq-api-banner code')).toHaveText(STREAM);
   await expect(page.locator('.iq-incomplete')).toHaveCount(0);
 
