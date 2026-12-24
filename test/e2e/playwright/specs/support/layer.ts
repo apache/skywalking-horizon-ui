@@ -39,6 +39,9 @@ export async function selectService(page: Page, name: string): Promise<void> {
   await expect(picker).toBeVisible();
   await picker.locator('tr.row', { hasText: name }).click();
   await expect(shown).toHaveText(name);
+  // The picker closes a moment AFTER the pick. A caller that opens it again
+  // before that would click it shut.
+  await expect(picker).toBeHidden();
 }
 
 /**
