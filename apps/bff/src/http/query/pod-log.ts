@@ -60,7 +60,13 @@ export interface PodLogRouteDeps extends AuthDeps {
  *  the UI picker's smallest sensible "recent" slice. */
 const DEFAULT_WINDOW_SEC = 60;
 const MAX_WINDOW_SEC = 30 * 60; // cap at 30m — same ceiling as booster-ui
-/** How long a response may take to end once Horizon is closing. */
+/** A followed log ends after this long, and the page opens it anew from its
+ *  last line. Who may read is decided when a request arrives, so this is how
+ *  long an expired token, a sign-out or a narrowed role can go unnoticed. */
+const RENEW_MS = 60_000;
+/** How long a browser may leave what was written to it unread. */
+const UNREAD_MS = 60_000;
+/** The same once Horizon is closing. */
 const CLOSING_GRACE_MS = 1_000;
 
 const QUERY_CONTAINERS = /* GraphQL */ `
@@ -145,11 +151,12 @@ function lineOf(row: OapPodLogLine): PodLogLine {
 }
 
 /** One window from the stream, its newest `MAX_LINES`, or null when OAP does
- *  not stream Pod logs. */
+ *  not stream Pod logs. `incomplete` says why the stream broke after the lines
+ *  that are here. */
 async function readStreamedWindow(
   opts: GraphqlOptions,
   condition: Record<string, unknown>,
-): Promise<{ lines: PodLogLine[]; dropped: number; errorReason: string | null } | null> {
+): Promise<{ lines: PodLogLine[]; dropped: number; errorReason: string | null; incomplete?: string } | null> {
   const answer = await openOapStream<OapPodLogLine>(opts, 'pod-logs', { condition, follow: false });
   if (answer.kind === 'unavailable') return null;
   if (answer.kind === 'refused') return { lines: [], dropped: 0, errorReason: answer.detail };
@@ -160,40 +167,58 @@ async function readStreamedWindow(
     dropped += over;
     lines = lines.slice(over);
   };
-  for await (const { rows } of answer.batches) {
-    for (const row of rows) lines.push(lineOf(row));
-    if (lines.length > 2 * MAX_LINES) keepNewest();
+  let incomplete: string | undefined;
+  try {
+    for await (const { rows } of answer.batches) {
+      for (const row of rows) lines.push(lineOf(row));
+      if (lines.length > 2 * MAX_LINES) keepNewest();
+    }
+  } catch (err) {
+    if (lines.length === 0) throw err;
+    incomplete = err instanceof Error ? err.message : String(err);
   }
   keepNewest();
-  return { lines, dropped, errorReason: null };
+  return { lines, dropped, errorReason: null, ...(incomplete ? { incomplete } : {}) };
 }
 
 type OpenPodLog = Extract<StreamAnswer<OapPodLogLine>, { kind: 'open' }>;
 
 /** OAP's stream in the terms the page reads: one `lines` event for whatever
- *  arrived together, so a burst costs the browser one update.
- *
- *  `mayRead` is asked before anything is handed over. Signing in is checked
- *  once, when a request arrives, and this one goes on for half an hour. */
-async function* followEvents(
-  stream: OpenPodLog,
-  stopped: AbortSignal,
-  mayRead: () => boolean,
-): AsyncGenerator<string, void> {
+ *  arrived together, so a burst costs the browser one update. */
+async function* followEvents(stream: OpenPodLog, stopped: AbortSignal): AsyncGenerator<string, void> {
   const write = (event: PodLogFollowEvent): string => `${JSON.stringify(event)}\n`;
+  const renewAt = Date.now() + RENEW_MS;
   yield write({ type: 'open', silenceMs: stream.silenceMs });
   try {
     for await (const { rows, completion } of stream.batches) {
-      if (!mayRead()) return;
       if (rows.length > 0) {
         yield write({ type: 'lines', lines: rows.map(lineOf) });
       }
-      if (completion) yield write({ type: 'end', reason: completion === 'TIME_LIMIT' ? completion : 'SOURCE_ENDED' });
-      else if (rows.length === 0) yield write({ type: 'alive' });
+      if (completion) {
+        yield write({ type: 'end', reason: completion === 'TIME_LIMIT' ? completion : 'SOURCE_ENDED' });
+      } else if (Date.now() >= renewAt) {
+        yield write({ type: 'end', reason: 'TIME_LIMIT' });
+        return;
+      } else if (rows.length === 0) {
+        yield write({ type: 'alive' });
+      }
     }
   } catch (err) {
     if (stopped.aborted) return;
     yield write({ type: 'error', message: err instanceof Error ? err.message : String(err) });
+  }
+}
+
+/** Drops the connection of a browser that keeps it open and no longer reads:
+ *  nothing else would end the response, nor the read in OAP behind it. */
+async function* whileRead(events: AsyncGenerator<string, void>, response: FastifyReply['raw']): AsyncGenerator<string, void> {
+  for await (const text of events) {
+    const unread = setTimeout(() => response.destroy(), UNREAD_MS);
+    try {
+      yield text;
+    } finally {
+      clearTimeout(unread);
+    }
   }
 }
 
@@ -298,7 +323,9 @@ export function registerPodLogRoutes(app: FastifyInstance, deps: PodLogRouteDeps
   // whose browser no longer reads cannot end by itself: what was written to it
   // is still waiting.
   const following = new Map<AbortController, FastifyReply['raw']>();
+  let closed = false;
   app.addHook('preClose', async () => {
+    closed = true;
     for (const [stream, response] of following) {
       stream.abort();
       setTimeout(() => response.destroy(), CLOSING_GRACE_MS).unref();
@@ -325,6 +352,11 @@ export function registerPodLogRoutes(app: FastifyInstance, deps: PodLogRouteDeps
         following.set(closing, reply.raw);
         reply.raw.once('close', () => following.delete(closing));
       }
+      // Kept alive, the connection would outlive the answer and hold a restart
+      // until it had been idle for long enough.
+      reply.header('connection', 'close');
+      // Its access checks were still running when the others were ended.
+      if (closed) closing.abort();
       const stopped = AbortSignal.any([gone, closing.signal]);
 
       const offset = await getServerOffsetMinutes(deps.config, deps.fetch);
@@ -347,17 +379,11 @@ export function registerPodLogRoutes(app: FastifyInstance, deps: PodLogRouteDeps
       }
       if (answer.kind === 'unavailable') return refuse({ outcome: 'unavailable' });
       if (answer.kind === 'refused') return refuse({ outcome: 'refused', reason: answer.detail });
-      // A token has no session that could end before the stream does.
-      const sid = req.authKind === 'session' ? req.session?.sid : undefined;
-      const mayRead = (): boolean => !sid || deps.sessions.get(sid) !== undefined;
       return reply
         .type('application/x-ndjson')
         // A proxy that buffers would hold the lines back until there are many.
         .header('x-accel-buffering', 'no')
-        // Kept alive, the connection would outlive the stream and hold a
-        // restart until it had been idle for long enough.
-        .header('connection', 'close')
-        .send(Readable.from(followEvents(answer, stopped, mayRead), { objectMode: false }));
+        .send(Readable.from(whileRead(followEvents(answer, stopped), reply.raw), { objectMode: false }));
     },
   );
 }

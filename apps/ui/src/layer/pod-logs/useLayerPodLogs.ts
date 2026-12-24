@@ -77,6 +77,8 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
   /** OAP does not stream this log, so the tail polls. Known after a Start. */
   const polling = ref(false);
   const errorReason = ref<string | null>(null);
+  /** Why OAP stopped before the end of the window it was read for. */
+  const incomplete = ref<string | null>(null);
   const loadingContainers = ref(false);
   const fetching = ref(false);
   const tailing = ref(false);
@@ -91,6 +93,7 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
     publish: (held, letGo) => {
       lines.value = held;
       dropped.value = letGo;
+      incomplete.value = null;
       lastUpdatedAt.value = held.length > 0 ? Date.now() : null;
     },
     opened: () => {
@@ -131,6 +134,7 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
   function clearLogResult(): void {
     lines.value = [];
     dropped.value = 0;
+    incomplete.value = null;
     ended.value = false;
     errorReason.value = null;
     lastUpdatedAt.value = null;
@@ -255,6 +259,7 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
       errorReason.value = null;
       lines.value = r.lines;
       dropped.value = r.dropped ?? 0;
+      incomplete.value = r.incomplete ?? null;
       lastUpdatedAt.value = Date.now();
     } catch (err) {
       if (!isCurrentLogRequest(generation, request)) return;
@@ -287,8 +292,9 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
   }
 
   function toggleTail(): void {
-    if (tailing.value) stopTail();
-    else startTail();
+    if (!tailing.value) return startTail();
+    follow.pause();
+    stopTail();
   }
 
   // Re-fetch containers whenever the pinned pod changes; tear down any
@@ -312,7 +318,8 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
   });
   watch(intervalSeconds, () => {
     invalidateLogRequest();
-    if (tailing.value && polling.value) startPolling();
+    // `polling` still holds the last Start's answer while the next one is asked.
+    if (timer !== null) startPolling();
   });
   watch([keywords, excludes], () => {
     invalidateLogRequest();
@@ -341,6 +348,7 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
     polling: readonly(polling),
     reading,
     errorReason: readonly(errorReason),
+    incomplete: readonly(incomplete),
     loadingContainers: readonly(loadingContainers),
     fetching: readonly(fetching),
     tailing: readonly(tailing),

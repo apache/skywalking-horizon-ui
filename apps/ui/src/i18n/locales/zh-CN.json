@@ -3819,5 +3819,6 @@
   "The container stopped. Press Start to tail it again.": "容器已停止。点击“开始”可重新实时查看。",
   "{n} older lines not kept": "未保留较早的 {n} 行",
   "The connection closed before the log ended.": "日志尚未结束，连接就已关闭。",
-  "OAP stopped before the end, so traces may be missing.": "OAP 未返回完整结果便停止，可能缺少部分 trace。"
+  "OAP stopped before the end, so traces may be missing.": "OAP 未返回完整结果便停止，可能缺少部分 trace。",
+  "OAP stopped before the end, so lines may be missing.": "OAP 未返回完整结果便停止，可能缺少部分日志行。"
 }

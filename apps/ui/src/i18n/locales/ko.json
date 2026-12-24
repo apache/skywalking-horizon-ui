@@ -3819,5 +3819,6 @@
   "The container stopped. Press Start to tail it again.": "컨테이너가 중지되었습니다. 다시 확인하려면 시작을 누르세요.",
   "{n} older lines not kept": "이전 {n}줄은 보관되지 않음",
   "The connection closed before the log ended.": "로그가 끝나기 전에 연결이 닫혔습니다.",
-  "OAP stopped before the end, so traces may be missing.": "OAP가 끝까지 응답하지 못해 일부 트레이스가 누락되었을 수 있습니다."
+  "OAP stopped before the end, so traces may be missing.": "OAP가 끝까지 응답하지 못해 일부 트레이스가 누락되었을 수 있습니다.",
+  "OAP stopped before the end, so lines may be missing.": "OAP가 끝까지 응답하지 못해 일부 로그 줄이 누락되었을 수 있습니다."
 }

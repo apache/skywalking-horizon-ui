@@ -26,9 +26,9 @@ import { MESH_LAYER, POD_LOG_SERVICE } from '../fixture.js';
 // was sent.
 
 test('the Pod Logs tab follows a container as it writes', async ({ page, pageErrors }) => {
-  const asked: string[] = [];
+  const asked = new Set<string>();
   page.on('request', (r) => {
-    if (r.method() === 'POST' && r.url().includes('/pod-logs')) asked.push(new URL(r.url()).pathname);
+    if (r.method() === 'POST' && r.url().includes('/pod-logs')) asked.add(new URL(r.url()).pathname);
   });
 
   await page.goto(`/layer/${MESH_LAYER}/pod-logs`);
@@ -55,7 +55,7 @@ test('the Pod Logs tab follows a container as it writes', async ({ page, pageErr
   await expect.poll(lines, { timeout: 30_000, message: 'no new line arrived' }).toBeGreaterThan(before);
 
   await expect(control('Interval'), 'the page is polling').toHaveCount(0);
-  expect(asked).toEqual([`/api/layer/${MESH_LAYER}/pod-logs/follow`]);
+  expect([...asked]).toEqual([`/api/layer/${MESH_LAYER}/pod-logs/follow`]);
   await expect(page.locator('.pod-logs .banner')).toHaveCount(0);
 
   await page.locator('.tail-btn').click();

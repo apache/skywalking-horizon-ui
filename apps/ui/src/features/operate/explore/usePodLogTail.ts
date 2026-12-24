@@ -123,8 +123,9 @@ export function usePodLogTail(deps: PodLogTailDeps) {
     timer = setInterval(() => void tick(), deps.intervalSeconds.value * 1000);
   }
   function toggleTail(): void {
-    if (tailing.value) stopTail();
-    else startTail();
+    if (!tailing.value) return startTail();
+    follow.pause();
+    stopTail();
   }
   function onConditionChange(): void {
     if (tailing.value) startTail();
@@ -163,7 +164,8 @@ export function usePodLogTail(deps: PodLogTailDeps) {
   watch(deps.windowWatch, onConditionChange);
   watch(deps.filterWatch, onConditionChange, { deep: true });
   watch(deps.intervalSeconds, () => {
-    if (tailing.value && polling.value) startPolling();
+    // `polling` still holds the last Start's answer while the next one is asked.
+    if (timer !== null) startPolling();
   });
   onUnmounted(stopTail);
 

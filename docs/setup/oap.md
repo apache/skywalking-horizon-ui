@@ -29,7 +29,7 @@ oap:
 | `traceql.nativePath` | string | `/skywalking` | no | Context path of the datasource over the SkyWalking-native spans — OAP's `restContextPathSkywalking`. |
 | `traceql.zipkinPath` | string | `/zipkin` | no | Context path of the datasource over the Zipkin spans — OAP's `restContextPathZipkin`. |
 | `traceql.otlpPath` | string | `/otlp` | no | Context path of the datasource over the OTLP spans OAP stored as they arrived — OAP's `restContextPathOTLP`. Needs `receiver-otel.otlpTraceStorage: otlp`. |
-| `timeoutMs` | number | `15000` | no | Per-request HTTP timeout (milliseconds) for all OAP calls. Applies to query, admin, Zipkin. A trace list or a Pod log read from OAP's streaming query API has to start within it, and may then run until OAP ends it: 60 seconds by default, and 30 minutes for a Pod log that is followed. Must be positive integer. |
+| `timeoutMs` | number | `15000` | no | Per-request HTTP timeout (milliseconds) for all OAP calls. Applies to query, admin, Zipkin. A trace list or a Pod log read from OAP's streaming query API has to start within it, and may then run until OAP ends it, 60 seconds by default. A Pod log that is followed is opened anew about every minute. Must be positive integer. |
 | `auth.username` | string | — | required if `auth` block present | Basic-auth username. Sent on every outbound OAP call. |
 | `auth.password` | string | — | required if `auth` block present | Basic-auth password. Sent on every outbound OAP call. Use `${VAR}` interpolation, not a literal. |
 

@@ -30,6 +30,8 @@ const props = defineProps<{
   rows: PodLogLine[];
   /** Older lines let go to make room for `rows`. */
   dropped: number;
+  /** Why OAP stopped before the end of the window. */
+  incomplete: string | null;
   hasQueried: boolean;
   /** An answer is on its way. */
   running: boolean;
@@ -74,6 +76,7 @@ function fmtPodTime(ts: number | null): string {
     </div>
     <div v-else-if="props.errorMsg" class="iq-err">{{ props.errorMsg }}</div>
     <div v-else-if="props.ended" class="iq-pod-banner">{{ t('The container stopped. Press Start to tail it again.') }}</div>
+    <div v-else-if="props.incomplete" class="iq-pod-banner">{{ t('OAP stopped before the end, so lines may be missing.') }} {{ props.incomplete }}</div>
 
     <template v-if="props.rows.length === 0">
       <div v-if="!props.hasQueried" class="iq-empty">{{ t('Pick a pod and a container, then run a query.') }}</div>

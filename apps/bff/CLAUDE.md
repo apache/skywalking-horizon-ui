@@ -134,7 +134,7 @@ it empties it. A Cold toggle would blank the alarm list and the entity pickers.
 | Sends `coldStage` | Never sends it |
 |---|---|
 | `trace.ts` — traces, native and Zipkin alike | `alarms.ts` — `/api/alarms`, `/api/alarms/count` |
-| `zipkin.ts` — the Zipkin list and trace-by-id (`coldStage` is OAP's own addition to the Zipkin API, bounded by `endTs` + `lookback`) | |
+| `zipkin.ts` — the Zipkin list and trace-by-id (`coldStage` is OAP's own addition to the Zipkin API, bounded by `endTs` + `lookback`) | `pod-log.ts` — Pod logs, which come from Kubernetes and not from storage |
 | `log.ts`, `browser-errors.ts` — logs | `instance.ts` — the instance picker |
 | `dashboard.ts`, `landing.ts`, `explore.ts` — metrics | `endpoint.ts` — the endpoint picker |
 | `mqe-exec.ts` — one metric expression, run from the template editor | `alarm-pages.ts` — `/api/alarms/pages`, which reads only the template store |

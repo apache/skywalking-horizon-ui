@@ -21,8 +21,8 @@
  * the stream in OAP, and a stream that is open does not hold up a restart.
  */
 
-import { connect } from 'node:net';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { connect, type Socket } from 'node:net';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
 import cookie from '@fastify/cookie';
 import type { FetchLike, PodLogFollowEvent } from '@skywalking-horizon-ui/api-client';
@@ -59,6 +59,7 @@ class FakeOap {
         headers: { 'content-type': 'application/json' },
       });
     }
+    init?.signal?.throwIfAborted();
     this.body = JSON.parse(String(init?.body)) as typeof this.body;
     if (this.answer) return this.answer();
     const stream = new ReadableStream<Uint8Array>({
@@ -79,6 +80,8 @@ let oap: FakeOap;
 let base = '';
 let sid = '';
 let sessions: SessionStore;
+/** Holds a request where its access checks run. */
+let checking: Promise<void> | null;
 
 beforeEach(async () => {
   forgetStreamAvailability();
@@ -88,13 +91,17 @@ beforeEach(async () => {
   sessions = new SessionStore({ ttlMinutes: 60 });
   sid = sessions.create('op', ['admin']).sid;
   app = Fastify();
+  checking = null;
   await app.register(cookie);
+  app.addHook('preValidation', async () => { await checking; });
   app.addHook('onRoute', makeRouteAuthHook({ config, sessions }));
   registerPodLogRoutes(app, { config, sessions, fetch: oap.fetch } as unknown as Parameters<typeof registerPodLogRoutes>[1]);
   base = await app.listen({ port: 0, host: '127.0.0.1' });
 });
 afterEach(async () => {
+  vi.useRealTimers();
   await app.close();
+  await sessions.close();
 });
 
 const POD = { serviceInstanceId: 'c2hvcA==.1_c2hvcC0w', container: 'app' };
@@ -173,15 +180,22 @@ describe('following a Pod log', () => {
     await expect.poll(() => oap.closed).toBe(true);
   });
 
-  it('hands over nothing more once the session has signed out', async () => {
+  it('ends after a minute, so that who may read is checked again', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
     const events = eventsOf(await follow());
     await events.next();
+    vi.setSystemTime(Date.now() + 50_000);
     oap.send(log(1_000, 'before'));
     expect(await events.next()).toMatchObject({ type: 'lines' });
-    sessions.destroy(sid);
-    oap.send(log(2_000, 'after'));
+    vi.setSystemTime(Date.now() + 11_000);
+    // The line that arrives at the limit is still handed over.
+    oap.send(log(2_000, 'at the limit'));
+    expect(await events.next()).toMatchObject({ type: 'lines', lines: [{ content: 'at the limit' }] });
+    expect(await events.next()).toEqual({ type: 'end', reason: 'TIME_LIMIT' });
     expect(await events.next()).toBeNull();
     await expect.poll(() => oap.closed).toBe(true);
+    sessions.destroy(sid);
+    expect((await follow({ sinceMs: 2_000 })).status).toBe(401);
   });
 
   it('does not hold up a restart, and ends without an `end` the page could trust', async () => {
@@ -194,8 +208,22 @@ describe('following a Pod log', () => {
   });
 });
 
+describe('a page that asks while Horizon closes', () => {
+  it('is not given a stream that would hold up the restart', async () => {
+    let checked!: () => void;
+    checking = new Promise((ok) => { checked = ok; });
+    const asking = follow();
+    await new Promise((ok) => setTimeout(ok, 50));
+    const closing = app.close();
+    await new Promise((ok) => setTimeout(ok, 50));
+    checked();
+    expect(await (await asking).json()).toMatchObject({ outcome: 'unreachable' });
+    await closing;
+  });
+});
+
 describe('a page that no longer reads', () => {
-  it('does not hold up a restart either', async () => {
+  async function stalled(): Promise<Socket> {
     const socket = connect(Number(new URL(base).port), '127.0.0.1');
     const body = JSON.stringify(POD);
     socket.on('error', () => undefined);
@@ -207,7 +235,22 @@ describe('a page that no longer reads', () => {
     socket.pause();
     // More than the sockets between the two hold.
     for (let i = 0; i < 32; i += 1) oap.send(log(i, 'x'.repeat(1_000_000)));
-    await new Promise((ok) => setTimeout(ok, 200));
+    await new Promise((ok) => setImmediate(ok));
+    return socket;
+  }
+
+  it('loses its connection after a minute, and the read in OAP with it', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const socket = await stalled();
+    await expect.poll(async () => {
+      await vi.advanceTimersByTimeAsync(20_000);
+      return oap.closed;
+    }).toBe(true);
+    socket.destroy();
+  });
+
+  it('does not hold up a restart either', async () => {
+    const socket = await stalled();
     const closed = await Promise.race([
       app.close().then(() => true),
       new Promise<boolean>((ok) => setTimeout(() => ok(false), 3_500)),
@@ -237,6 +280,15 @@ describe('reading one window', () => {
     const lines = read.lines as Array<{ content: string; timestamp: number }>;
     expect(lines).toHaveLength(10_000);
     expect(lines[0]).toEqual({ content: 'line 3', timestamp: 3 });
+  });
+
+  it('gives the lines that came before the stream broke, and says so', async () => {
+    oap.answer = answers(log(1, 'one') + line({ error: { status: 500, detail: 'Kubernetes went away' } }));
+    expect(await readWindow()).toMatchObject({
+      lines: [{ content: 'one' }], incomplete: 'Kubernetes went away', reachable: true, errorReason: null,
+    });
+    oap.answer = answers(line({ error: { status: 500, detail: 'Kubernetes went away' } }));
+    expect(await readWindow()).toMatchObject({ lines: [], reachable: false, error: 'Kubernetes went away' });
   });
 
   it("gives OAP's reason when there is no such container", async () => {

@@ -152,6 +152,17 @@ describe('following a log', () => {
     expect(stops).toEqual([]);
   });
 
+  it('shows what has arrived when it is paused', async () => {
+    follow.start('k8s', REQUEST);
+    latest().push(OPEN);
+    latest().lines(1, 2);
+    await settle(10);
+    expect(seconds()).toEqual([]);
+    follow.pause();
+    expect(seconds()).toEqual([1, 2]);
+    expect(latest().signal.aborted).toBe(true);
+  });
+
   it('ends the stream when it is stopped, and with the page', async () => {
     follow.start('k8s', REQUEST);
     follow.stop();
@@ -172,7 +183,59 @@ describe('a stream that ends while the log goes on', () => {
     await settle(11_000);
   }
 
-  it("goes on after OAP's time limit from the last second, showing its lines once", async () => {
+  it('goes on after a time limit that was short, without a word', async () => {
+    follow.start('k8s', REQUEST);
+    latest().push(OPEN);
+    latest().lines(1);
+    await settle(1_000);
+    latest().push({ type: 'end', reason: 'TIME_LIMIT' });
+    await settle();
+    expect(streams).toHaveLength(2);
+    expect(follow.reading.value).toBe(false);
+    expect(stops).toEqual([]);
+  });
+
+  it('keeps the lines it holds when the next stream breaks before it sent them again', async () => {
+    await following(2, 3.1, 3.8);
+    latest().push(null);
+    await settle();
+    latest().push(OPEN);
+    latest().lines(3.1);
+    await settle(11_000);
+    expect(seconds()).toEqual([2, 3.1, 3.8]);
+    latest().push(null);
+    await settle();
+    latest().push(OPEN);
+    latest().lines(3.1, 3.8, 4);
+    await settle();
+    expect(seconds()).toEqual([2, 3.1, 3.8, 4]);
+  });
+
+  it('tells a line written twice in a millisecond from one that arrives again', async () => {
+    await following(3, 3);
+    latest().push({ type: 'end', reason: 'TIME_LIMIT' });
+    await settle();
+    latest().push(OPEN);
+    latest().lines(3, 3, 3);
+    await settle();
+    expect(seconds()).toEqual([3, 3, 3]);
+  });
+
+  it('leaves out what it let go of, when a second held more than the pane', async () => {
+    const at = Array.from({ length: MAX_LINES + 2 }, (_, i) => 5 + i / 100_000);
+    await following(...at);
+    expect(shown.dropped).toBe(2);
+    latest().push({ type: 'end', reason: 'TIME_LIMIT' });
+    await settle();
+    latest().push(OPEN);
+    latest().lines(...at, 6);
+    await settle();
+    expect(shown.lines).toHaveLength(MAX_LINES);
+    expect(shown.dropped).toBe(3);
+    expect(seconds().at(-1)).toBe(6);
+  });
+
+  it("goes on after a time limit from the last second, showing its lines once", async () => {
     await following(1, 2, 3);
     latest().push({ type: 'end', reason: 'TIME_LIMIT' });
     await settle();

@@ -153,6 +153,49 @@ describe('useLayerPodLogs request ownership', () => {
   });
 });
 
+describe('useLayerPodLogs polling', () => {
+  async function polled() {
+    vi.useFakeTimers();
+    mocks.podContainers.mockResolvedValue(containers(['app']));
+    const mounted = mountPodLogs();
+    mounted.instance.value = 'pod-a';
+    await vi.advanceTimersByTimeAsync(0);
+    mounted.api.startTail();
+    await vi.advanceTimersByTimeAsync(0);
+    return mounted;
+  }
+
+  it('says when a window broke off, until one does not', async () => {
+    mocks.podLogs.mockResolvedValueOnce({ ...logs('one'), incomplete: 'Kubernetes went away' }).mockResolvedValue(logs('two'));
+    const { api, wrapper } = await polled();
+    expect(api.lines.value).toHaveLength(1);
+    expect(api.incomplete.value).toBe('Kubernetes went away');
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(api.incomplete.value).toBeNull();
+    wrapper.unmount();
+  });
+
+  it('does not go on beside a stream that is being opened', async () => {
+    mocks.podLogs.mockResolvedValue(logs('one'));
+    const { api, wrapper } = await polled();
+    expect(mocks.podLogs).toHaveBeenCalledTimes(1);
+    let open!: (answer: unknown) => void;
+    mocks.followPodLogs.mockReturnValueOnce(new Promise((ok) => { open = ok; }));
+    api.windowSeconds.value = 300;
+    await nextTick();
+    api.intervalSeconds.value = 10;
+    await nextTick();
+    open({ outcome: 'open', events: (async function* () {
+      yield { type: 'open', silenceMs: 60_000 };
+      await new Promise(() => {});
+    })() });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(api.polling.value).toBe(false);
+    expect(mocks.podLogs).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+});
+
 describe('useLayerPodLogs following a stream', () => {
   /** Answers the follow with these events and leaves the stream open. */
   function streams(...events: PodLogFollowEvent[]): void {

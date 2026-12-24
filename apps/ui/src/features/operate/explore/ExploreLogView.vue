@@ -254,9 +254,15 @@ const capped = computed<boolean>(() =>
 );
 // Pod-log one-shot result. `errorReason` carries OAP's verbatim reason
 // (feature disabled / stale pod) so the pane shows a hint, not a blank.
-const podLines = shallowRef<PodLogLine[]>([]);
-/** Older lines of the log that the pane does not hold. */
-const podDropped = ref(0);
+interface PodLog {
+  lines: PodLogLine[];
+  /** Older lines of the log that the pane does not hold. */
+  dropped: number;
+  /** Why OAP stopped before the end of the window. */
+  incomplete?: string;
+}
+const NO_POD_LOG: PodLog = { lines: [], dropped: 0 };
+const podLog = shallowRef<PodLog>(NO_POD_LOG);
 const podErrorReason = ref<string | null>(null);
 // The pods source bypasses the BFF explore resolver (it uses the
 // dedicated pod-log route), so its resolved-query echo is built UI-side.
@@ -351,8 +357,7 @@ async function runPodQuery(): Promise<void> {
     } else if (!r.reachable) {
       errorMsg.value = r.error ?? t('OAP unreachable');
     } else {
-      podLines.value = r.lines;
-      podDropped.value = r.dropped ?? 0;
+      podLog.value = { lines: r.lines, dropped: r.dropped ?? 0, incomplete: r.incomplete };
     }
   } catch (e) {
     if (!isPodLogRequestCurrent(request)) return;
@@ -379,8 +384,7 @@ const {
   canRun,
   target: podLogTarget,
   publish: (lines, dropped) => {
-    podLines.value = lines;
-    podDropped.value = dropped;
+    podLog.value = { lines, dropped };
   },
   intervalSeconds: podIntervalSeconds,
   retargetWatch: [pickInstanceId, podContainer, pickLayer, podServiceArg],
@@ -398,8 +402,7 @@ function clearPodResult(): void {
   // and is already reading into it.
   if (logSource.value !== 'pods' || podTailing.value) return;
   hasQueried.value = false;
-  podLines.value = [];
-  podDropped.value = 0;
+  podLog.value = NO_POD_LOG;
   podErrorReason.value = null;
   errorMsg.value = null;
 }
@@ -407,8 +410,13 @@ function clearPodResult(): void {
 watch([podFetchLayer, podServiceArg, pickInstanceId, podContainer, podWindowSeconds], clearPodResult);
 watch([podIncludes, podExcludes], clearPodResult, { deep: true });
 
+/** The query whose answer the page still waits for. Another source has another
+ *  one, and an answer that comes late has no place on its page. */
+let queryGeneration = 0;
+
 async function runQuery(): Promise<void> {
   if (!canRun.value) return;
+  const generation = ++queryGeneration;
   running.value = true;
   hasQueried.value = true;
   errorMsg.value = null;
@@ -418,8 +426,7 @@ async function runQuery(): Promise<void> {
   // operators never read stale rows as the new state.
   logsResp.value = null;
   browserResp.value = null;
-  podLines.value = [];
-  podDropped.value = 0;
+  podLog.value = NO_POD_LOG;
   rowsLayer.value = entityMode.value === 'pick' && pickServiceId.value ? pickLayer.value || null : null;
   if (logSource.value === 'pods') {
     // A manual Run is a one-shot — pause any live tail first so the two
@@ -428,7 +435,7 @@ async function runQuery(): Promise<void> {
     try {
       await runPodQuery();
     } finally {
-      running.value = false;
+      if (generation === queryGeneration) running.value = false;
     }
     return;
   }
@@ -442,6 +449,7 @@ async function runQuery(): Promise<void> {
   }
   try {
     const res = await bffClient.explore.query(req);
+    if (generation !== queryGeneration) return;
     if (res.kind === 'log' && res.logSource === 'raw') {
       logsResp.value = res.logs;
       resolved.value = res.resolved;
@@ -452,11 +460,12 @@ async function runQuery(): Promise<void> {
       if (!res.browser.reachable) errorMsg.value = res.browser.error ?? t('OAP unreachable');
     }
   } catch (e) {
+    if (generation !== queryGeneration) return;
     errorMsg.value = e instanceof Error ? e.message : String(e);
     logsResp.value = null;
     browserResp.value = null;
   } finally {
-    running.value = false;
+    if (generation === queryGeneration) running.value = false;
   }
 }
 
@@ -465,7 +474,7 @@ const browserRows = computed<BrowserErrorRow[]>(() =>
   hasQueried.value && logSource.value === 'browser' ? browserResp.value?.logs ?? [] : [],
 );
 const podRows = computed<PodLogLine[]>(() =>
-  hasQueried.value && logSource.value === 'pods' ? podLines.value : [],
+  hasQueried.value && logSource.value === 'pods' ? podLog.value.lines : [],
 );
 
 // ── detail — a Pop out (row click in that mode, or the expanded row's
@@ -566,12 +575,13 @@ watch(logSource, (next, prev) => {
   // Leaving (or re-entering) pods always kills the live tail — no orphan
   // loop polling a source the operator has navigated off.
   stopPodTail();
+  queryGeneration += 1;
+  running.value = false;
   hasQueried.value = false;
   errorMsg.value = null;
   logsResp.value = null;
   browserResp.value = null;
-  podLines.value = [];
-  podDropped.value = 0;
+  podLog.value = NO_POD_LOG;
   podErrorReason.value = null;
   resolved.value = null;
   closeDetail();
@@ -902,7 +912,8 @@ watch(logSource, (next, prev) => {
     <ExplorePodLogList
       v-else-if="logSource === 'pods'"
       :rows="podRows"
-      :dropped="podDropped"
+      :dropped="podLog.dropped"
+      :incomplete="podLog.incomplete ?? null"
       :has-queried="hasQueried"
       :running="running || podReading"
       :waiting="podTailing && !podPolling"

@@ -3819,5 +3819,6 @@
   "The container stopped. Press Start to tail it again.": "Der Container wurde beendet. Drücke Start, um ihn erneut zu verfolgen.",
   "{n} older lines not kept": "{n} ältere Zeilen nicht behalten",
   "The connection closed before the log ended.": "Die Verbindung wurde geschlossen, bevor das Log zu Ende war.",
-  "OAP stopped before the end, so traces may be missing.": "OAP hat vor dem Ende abgebrochen, daher können Traces fehlen."
+  "OAP stopped before the end, so traces may be missing.": "OAP hat vor dem Ende abgebrochen, daher können Traces fehlen.",
+  "OAP stopped before the end, so lines may be missing.": "OAP hat vor dem Ende abgebrochen, daher können Zeilen fehlen."
 }

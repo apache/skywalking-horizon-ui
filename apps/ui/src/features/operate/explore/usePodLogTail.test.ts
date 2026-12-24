@@ -141,6 +141,31 @@ describe('usePodLogTail when OAP streams the log', () => {
 });
 
 describe('usePodLogTail when OAP does not stream the log', () => {
+  it('does not poll beside a stream that is being opened', async () => {
+    vi.useFakeTimers();
+    mocks.followPodLogs.mockReset().mockResolvedValueOnce({ outcome: 'unavailable' });
+    const runOnce = vi.fn(async () => {});
+    const { tail, wrapper, windowSeconds, intervalSeconds } = mountTail(runOnce);
+    tail.startTail();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(runOnce).toHaveBeenCalledTimes(1);
+
+    let open!: (answer: PodLogFollow) => void;
+    mocks.followPodLogs.mockReturnValueOnce(new Promise((ok) => { open = ok; }));
+    windowSeconds.value = 300;
+    await nextTick();
+    intervalSeconds.value = 5;
+    await nextTick();
+    open({ outcome: 'open', events: (async function* () {
+      yield { type: 'open' as const, silenceMs: 60_000 };
+      await new Promise(() => {});
+    })() });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(tail.polling.value).toBe(false);
+    expect(runOnce).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+
   it('serializes ticks for one condition but starts a changed condition immediately', async () => {
     vi.useFakeTimers();
     mocks.followPodLogs.mockReset().mockResolvedValue({ outcome: 'unavailable' });

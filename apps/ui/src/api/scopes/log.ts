@@ -175,6 +175,8 @@ export interface PodLogsResponse {
   lines: PodLogLine[];
   /** Older lines of the window that were left out. */
   dropped?: number;
+  /** Why OAP stopped after `lines`, when they may not be all. */
+  incomplete?: string;
   errorReason: string | null;
   reachable: boolean;
   error?: string;

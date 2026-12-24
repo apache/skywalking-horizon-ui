@@ -3819,5 +3819,6 @@
   "The container stopped. Press Start to tail it again.": "コンテナが停止しました。「開始」を押すと再び追尾します。",
   "{n} older lines not kept": "古い {n} 行は保持していません",
   "The connection closed before the log ended.": "ログが終わる前に接続が閉じられました。",
-  "OAP stopped before the end, so traces may be missing.": "OAP が途中で停止したため、トレースが欠けている可能性があります。"
+  "OAP stopped before the end, so traces may be missing.": "OAP が途中で停止したため、トレースが欠けている可能性があります。",
+  "OAP stopped before the end, so lines may be missing.": "OAP が途中で停止したため、ログ行が欠けている可能性があります。"
 }

@@ -3819,5 +3819,6 @@
   "The container stopped. Press Start to tail it again.": "The container stopped. Press Start to tail it again.",
   "{n} older lines not kept": "{n} older lines not kept",
   "The connection closed before the log ended.": "The connection closed before the log ended.",
-  "OAP stopped before the end, so traces may be missing.": "OAP stopped before the end, so traces may be missing."
+  "OAP stopped before the end, so traces may be missing.": "OAP stopped before the end, so traces may be missing.",
+  "OAP stopped before the end, so lines may be missing.": "OAP stopped before the end, so lines may be missing."
 }

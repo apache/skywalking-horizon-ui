@@ -21,10 +21,10 @@
  * own the target, the buttons and what a stop looks like.
  *
  * Three things end a stream while the operator still wants it, and none of them
- * is theirs to deal with: OAP follows for a limited time, a connection breaks,
- * and a browser tab in the background gives its connection back. The follow
- * then goes on from the last line it holds. OAP's window starts at whole
- * seconds, so the lines of that second arrive twice and replace the ones held.
+ * is theirs to deal with: a stream has a time limit, a connection breaks, and a
+ * browser tab in the background gives its connection back. The follow then goes
+ * on from the last line it holds. OAP's window starts at whole seconds, so the
+ * lines of that second arrive again, and the ones held are left out.
  */
 
 import { onScopeDispose, readonly, ref } from 'vue';
@@ -89,6 +89,9 @@ export function usePodLogFollow(handlers: PodLogFollowHandlers) {
   let silenceTimer: ReturnType<typeof setTimeout> | undefined;
   let hiddenTimer: ReturnType<typeof setTimeout> | undefined;
   let suspendedAt: number | null = null;
+  /** Lines held that a stream which goes on sends again, and how many of each:
+   *  a container may write the same line twice in a millisecond. */
+  let repeats = new Map<string, number>();
 
   function flush(): void {
     clearTimeout(flushTimer);
@@ -149,16 +152,45 @@ export function usePodLogFollow(handlers: PodLogFollowHandlers) {
     return { ...request, windowSeconds: Math.min(MAX_WINDOW_SECONDS, since) };
   }
 
-  async function read(goingOn: boolean): Promise<void> {
+  const keyOf = (line: PodLogLine): string => `${line.timestamp} ${line.content}`;
+
+  function expectRepeats(): void {
+    repeats = new Map();
+    const last = lines.at(-1)?.timestamp;
+    if (!last) return;
+    // A second more than OAP reads again: a container's two outputs are not
+    // stamped strictly in order.
+    const from = Math.floor(last / 1000) * 1000 - 1000;
+    for (let i = lines.length - 1; i >= 0 && (lines[i]!.timestamp ?? 0) >= from; i -= 1) {
+      const key = keyOf(lines[i]!);
+      repeats.set(key, (repeats.get(key) ?? 0) + 1);
+    }
+  }
+
+  function isRepeat(line: PodLogLine): boolean {
+    const key = keyOf(line);
+    const left = repeats.get(key);
+    if (left) {
+      if (left === 1) repeats.delete(key);
+      else repeats.set(key, left - 1);
+      return true;
+    }
+    // The second held more lines than the pane does, and this one was let go.
+    return dropped > 0 && (line.timestamp ?? 0) < (lines[0]?.timestamp ?? 0);
+  }
+
+  /** `renewing`: the stream reached its time limit, and nothing on screen is in
+   *  doubt while the next one opens. */
+  async function read(goingOn: boolean, renewing = false): Promise<void> {
     if (!target) return;
     const { layer, request } = target;
     flush();
     closeStream();
     const mine = new AbortController();
     current = mine;
-    reading.value = true;
+    reading.value = !renewing;
+    if (goingOn) expectRepeats();
     let openedAt = 0;
-    let replacing = goingOn;
     try {
       const follow = await bff.log.followPodLogs(layer, goingOn ? goOn(request) : request, mine.signal);
       if (current !== mine) return;
@@ -179,13 +211,11 @@ export function usePodLogFollow(handlers: PodLogFollowHandlers) {
           reading.value = false;
           handlers.opened();
         } else if (event.type === 'lines') {
-          if (replacing) dropFrom(event.lines[0]?.timestamp);
-          replacing = false;
-          for (const line of event.lines) arrived.push(line);
+          for (const line of event.lines) if (!goingOn || !isRepeat(line)) arrived.push(line);
           flushTimer ??= setTimeout(flush, FLUSH_MS);
         } else if (event.type === 'end') {
           if (event.reason === 'SOURCE_ENDED') return end({ kind: 'ended' });
-          break;
+          return void read(true, true);
         } else if (event.type === 'error') {
           throw new Error(event.message);
         }
@@ -201,14 +231,6 @@ export function usePodLogFollow(handlers: PodLogFollowHandlers) {
 
   function cut(): Error {
     return new Error(t('The connection closed before the log ended.'));
-  }
-
-  /** Lets go of the lines from `timestamp` on, which are arriving again. */
-  function dropFrom(timestamp: number | null | undefined): void {
-    if (!timestamp) return;
-    let keep = lines.length;
-    while (keep > 0 && (lines[keep - 1]!.timestamp ?? 0) >= timestamp) keep -= 1;
-    lines = lines.slice(0, keep);
   }
 
   function suspend(): void {
@@ -237,5 +259,11 @@ export function usePodLogFollow(handlers: PodLogFollowHandlers) {
     stop();
   });
 
-  return { reading: readonly(reading), start, stop };
+  /** Ends the follow at the operator's word: what has arrived stays. */
+  function pause(): void {
+    flush();
+    stop();
+  }
+
+  return { reading: readonly(reading), start, stop, pause };
 }

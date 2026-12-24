@@ -51,35 +51,59 @@ export function lineChange(prev: readonly PodLogLine[], next: readonly PodLogLin
   return { top, keep };
 }
 
-export function renderLog(
+/** Text taken out of the pane before it is built anew, at least. */
+const REBUILD_CHARS = 1_000_000;
+
+/** Returns what puts a log into the pane, called with every line it holds. */
+export function createLogPane(
   editor: monaco.editor.IStandaloneCodeEditor,
   model: monaco.editor.ITextModel,
-  prev: readonly PodLogLine[],
-  next: readonly PodLogLine[],
-): void {
-  const { top, keep } = lineChange(prev, next);
-  if (keep === 0) {
-    model.setValue(next.map(textOf).join('\n'));
-    if (next.length > 0) toEnd(editor, model);
-    return;
-  }
-  const following = editor.getScrollTop() + editor.getLayoutInfo().height >= editor.getScrollHeight() - AT_END_PX;
+): (next: readonly PodLogLine[]) => void {
+  let shown: readonly PodLogLine[] = [];
+  let removed = 0;
 
-  // From the bottom up, so that no edit moves the lines of the next one.
-  const added = next.slice(keep).map(textOf);
-  const last = model.getLineCount();
-  model.applyEdits([{
-    range: new monaco.Range(top + keep, model.getLineMaxColumn(top + keep), last, model.getLineMaxColumn(last)),
-    text: added.map((text) => `\n${text}`).join(''),
-  }]);
-  if (top > 0) {
-    // Lines above the ones being read go away, and those must not move.
-    const gone = editor.getTopForLineNumber(top + 1) - editor.getTopForLineNumber(1);
-    const at = editor.getScrollTop();
-    model.applyEdits([{ range: new monaco.Range(1, 1, top + 1, 1), text: '' }]);
-    if (!following) editor.setScrollTop(Math.max(0, at - gone));
+  function setAll(): void {
+    model.setValue(shown.map(textOf).join('\n'));
+    removed = 0;
   }
-  if (following) toEnd(editor, model);
+
+  return (next) => {
+    const { top, keep } = lineChange(shown, next);
+    shown = next;
+    if (keep === 0) {
+      setAll();
+      if (next.length > 0) toEnd(editor, model);
+      return;
+    }
+    const following = editor.getScrollTop() + editor.getLayoutInfo().height >= editor.getScrollHeight() - AT_END_PX;
+
+    // From the bottom up, so that no edit moves the lines of the next one.
+    const added = next.slice(keep).map(textOf);
+    const last = model.getLineCount();
+    model.applyEdits([{
+      range: new monaco.Range(top + keep, model.getLineMaxColumn(top + keep), last, model.getLineMaxColumn(last)),
+      text: added.map((text) => `\n${text}`).join(''),
+    }]);
+    if (top > 0) {
+      // Lines above the ones being read go away, and those must not move.
+      const gone = editor.getTopForLineNumber(top + 1) - editor.getTopForLineNumber(1);
+      const at = editor.getScrollTop();
+      const before = model.getValueLength();
+      model.applyEdits([{ range: new monaco.Range(1, 1, top + 1, 1), text: '' }]);
+      removed += before - model.getValueLength();
+      if (!following) editor.setScrollTop(Math.max(0, at - gone));
+    }
+    if (removed > Math.max(REBUILD_CHARS, model.getValueLength())) {
+      // Monaco keeps the text an edit took out for as long as the model lives,
+      // so a log that is followed for hours would never stop growing.
+      const at = editor.getScrollTop();
+      const selections = editor.getSelections();
+      setAll();
+      if (selections) editor.setSelections(selections);
+      editor.setScrollTop(at);
+    }
+    if (following) toEnd(editor, model);
+  };
 }
 
 function toEnd(editor: monaco.editor.IStandaloneCodeEditor, model: monaco.editor.ITextModel): void {

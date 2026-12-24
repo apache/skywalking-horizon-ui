@@ -31,8 +31,7 @@ import { useSelectedServiceRef } from '@/layer/useLayerServiceName';
 import { useSelectedInstance } from '@/layer/useSelectedInstance';
 import { useLayerInstances } from '@/layer/useLayerInstances';
 import { useLayerPodLogs, WINDOW_OPTS, INTERVAL_OPTS } from './useLayerPodLogs';
-import { renderLog } from './podLogPane';
-import type { PodLogLine } from '@/api/scopes/log';
+import { createLogPane } from './podLogPane';
 import { setupMonaco, RR_THEME_NAME } from '@/monaco/setup';
 import { useLayerEntryKey } from '@/shell/useLayerEntry';
 
@@ -70,6 +69,7 @@ const {
   polling,
   reading,
   errorReason,
+  incomplete,
   loadingContainers,
   tailing,
   lastUpdatedAt,
@@ -107,12 +107,10 @@ const host = ref<HTMLDivElement | null>(null);
 let editor: monaco.editor.IStandaloneCodeEditor | null = null;
 let model: monaco.editor.ITextModel | null = null;
 
-let rendered: readonly PodLogLine[] = [];
+let show: ReturnType<typeof createLogPane> | null = null;
 
 function renderLines(): void {
-  if (!editor || !model) return;
-  renderLog(editor, model, rendered, lines.value);
-  rendered = lines.value;
+  show?.(lines.value);
 }
 
 onMounted(() => {
@@ -132,6 +130,7 @@ onMounted(() => {
       fontFamily: "'JetBrains Mono', ui-monospace, monospace",
       renderLineHighlight: 'none',
     });
+    show = createLogPane(editor, model);
     renderLines();
   }
   agoTimer = setInterval(() => { nowTick.value = Date.now(); }, 1000);
@@ -244,6 +243,7 @@ const emptyText = computed<string | null>(() => {
     </div>
 
     <div v-else-if="ended" class="banner">{{ t('The container stopped. Press Start to tail it again.') }}</div>
+    <div v-else-if="incomplete" class="banner">{{ t('OAP stopped before the end, so lines may be missing.') }} {{ incomplete }}</div>
 
     <div v-if="selectedContainer && hasInstance" class="pane-head">
       <span class="ph-name">{{ selectedContainer }}</span>

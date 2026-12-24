@@ -34,8 +34,9 @@ export type PodLogFollowEvent =
   | { type: 'open'; silenceMs: number }
   | { type: 'lines'; lines: PodLogLine[] }
   | { type: 'alive' }
-  /** `SOURCE_ENDED`: the container stopped. `TIME_LIMIT`: OAP follows no
-   *  longer than this; a new stream goes on. */
+  /** `SOURCE_ENDED`: the container stopped. `TIME_LIMIT`: Horizon ends a
+   *  stream after a minute, to check anew who may read it, and OAP has a limit
+   *  of its own. A new stream goes on. */
   | { type: 'end'; reason: 'SOURCE_ENDED' | 'TIME_LIMIT' }
   | { type: 'error'; message: string };
 
