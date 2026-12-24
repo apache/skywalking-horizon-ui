@@ -31,9 +31,9 @@
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@skywalking-horizon-ui/design-tokens": "workspace:*",
     "@types/node": "^22.20.1",
-    "jsdom": "^25.0.1",
+    "jsdom": "^28.1.0",
     "typescript": "~5.6.3",
-    "vite": "^6.4.5",
+    "vite": "^6.4.6",
     "vitest": "^4.1.12"
   }
 }

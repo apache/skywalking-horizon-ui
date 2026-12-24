@@ -18,7 +18,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import YAML from 'yaml';
 import { configSchema } from './schema.js';
 import { interpolateEnv, stripNullish } from './loader.js';
@@ -38,6 +38,31 @@ describe('configSchema defaults', () => {
       configSchema.parse({ performance: { limits: { headerWarmupMaxServices: 25 } } }).performance
         .limits.headerWarmupMaxServices,
     ).toBe(25);
+  });
+});
+
+// These two defaults are computed from the environment, and rounding 0.5 down
+// makes them 0: a random port, and a chat history with no cap.
+describe('numeric defaults from the environment', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  const parseWith = async (name: string, value: string) => {
+    vi.stubEnv(name, value);
+    vi.resetModules();
+    const fresh = await import('./schema.js');
+    return fresh.configSchema.safeParse({});
+  };
+
+  it.each([
+    ['HORIZON_SERVER_PORT', 'server.port'],
+    ['HORIZON_AI_HISTORY_MAX_MB', 'ai.history.maxMb'],
+  ])('holds %s to the rule of the setting it fills', async (name, setting) => {
+    expect((await parseWith(name, '9000')).success).toBe(true);
+    const zero = await parseWith(name, '0.5');
+    expect(zero.error?.issues.map((i) => i.path.join('.'))).toEqual([setting]);
   });
 });
 

@@ -86,6 +86,7 @@ import {
   type SyncStatus,
   type TemplateProblem,
 } from '../../logic/templates/sync.js';
+import { issuePath } from '../../logic/templates/read-check.js';
 import { iterateBundledTemplates } from '../../logic/templates/aggregator.js';
 import {
   buildEnvelope,
@@ -949,7 +950,7 @@ function publishProblems(
     return v.success ? [] : zodProblems(v.error);
   }
   if (kind === 'infra-3d') {
-    return infra3dConfigIssues(content).map((i) => ({ path: [...i.path], message: i.message }));
+    return infra3dConfigIssues(content).map((i) => ({ path: issuePath(i), message: i.message }));
   }
   if (kind === 'alert') {
     const v = alertTemplateSchemaFor(key).safeParse(content);
@@ -1003,7 +1004,7 @@ const SINGLETON_SCHEMAS: Record<Exclude<TemplateKind, 'layer' | 'overview' | 'in
   };
 
 function zodProblems(err: ZodError): TemplateProblem[] {
-  return err.issues.map((i) => ({ path: [...i.path], message: i.message }));
+  return err.issues.map((i) => ({ path: issuePath(i), message: i.message }));
 }
 
 function formatProblem(p: TemplateProblem): string {

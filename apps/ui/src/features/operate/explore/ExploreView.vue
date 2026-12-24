@@ -586,7 +586,10 @@ const sourceRef = ref<'native' | 'zipkin'>('native');
 // Two detail hooks, each fed by a SOURCE-SCOPED trace-id ref so only the
 // active backend fetches (each hook gates on `!!traceId`). Native uses the
 // segment-id → queryTrace path; the zipkin detail is layer-less.
-const nativeDetailTraceId = computed<string | null>(() => (isZipkin.value ? null : selectedTraceId.value));
+// A `queryTraces` row already holds the whole trace, so it needs no detail read.
+const nativeDetailTraceId = computed<string | null>(() =>
+  isZipkin.value || embeddedSpans.value ? null : selectedTraceId.value,
+);
 // A lookup by id brings each trace's spans on its row. Drawing the detail from
 // them skips a second read, which with the Cold pill on would search the cold
 // stage the lookup deliberately did not.
@@ -608,13 +611,14 @@ const waterfallSpans = computed<NativeSpan[]>(() => embeddedSpans.value ?? nativ
 const detailLoading = computed(() => (isZipkin.value ? zipkinDetailFetching.value : detailFetching.value));
 
 function openRow(row: TraceListRow): void {
-  selectedRowKey.value = row.key;
-  selectedTraceIds.value = row.traceIds;
-  selectedTraceId.value = row.traceIds[0] ?? null;
-  // Spans ride on the native RESPONSE, never on the presentation row.
+  // Spans ride on the native RESPONSE, never on the presentation row. Set
+  // before the trace id, which would otherwise start the detail read.
   embeddedSpans.value = isZipkin.value
     ? null
     : (native.value?.traces ?? []).find((t) => t.key === row.key)?.spans ?? null;
+  selectedRowKey.value = row.key;
+  selectedTraceIds.value = row.traceIds;
+  selectedTraceId.value = row.traceIds[0] ?? null;
 }
 function closeDetail(): void {
   selectedTraceId.value = null;
