@@ -462,7 +462,9 @@ function buildLayerSchemas(complete: boolean) {
       // going through Horizon. The domain allow-list is applied separately,
       // where the operator's config is in hand.
       documentLink: text
-        .refine((v) => linkSchemeIssue(v) === null, (v) => ({ message: linkSchemeIssue(v) ?? 'invalid link' }))
+        .refine((v) => linkSchemeIssue(v) === null, {
+          error: (issue) => linkSchemeIssue(String(issue.input)) ?? 'invalid link',
+        })
         .optional(),
       aliases: aliasesSchema.optional(),
       slots: aliasesSchema.optional(),

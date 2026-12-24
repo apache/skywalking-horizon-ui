@@ -100,6 +100,7 @@ describe('read check — what took a page down is refused', () => {
     ['a menuOrder that is not a list', layer({ menuOrder: 5 }), 'menuOrder'],
     ['trace sources that are not a list', layer({ traces: { sources: 5 } }), 'traces.sources'],
     ['a topology block with no node metrics', layer({ topology: {} }), 'topology.nodeMetrics'],
+    ['a visibility that is not text', layer({ visibility: 5 }), 'visibility'],
   ])('%s', (_label, content, path) => {
     expect(paths(templateReadProblems('layer', 'GENERAL', content))).toContain(path);
   });
@@ -111,6 +112,30 @@ describe('read check — what took a page down is refused', () => {
     expect(paths(templateReadProblems('layer', 'GENERAL', content))).toEqual(['dashboards.service.0.span']);
   });
 
+  it('refuses a value it does not know inside a widget or a header column', () => {
+    const content = layer({
+      dashboards: { service: [{ id: 'w1', title: 'Load', type: 'a-future-widget', expressions: ['service_cpm'] }] },
+      'layer-header': { columns: [{ metric: 'cpm', label: 'RPM', aggregation: 'median' }] },
+    });
+    expect(paths(templateReadProblems('layer', 'GENERAL', content)).sort()).toEqual([
+      'dashboards.service.0.type',
+      'layer-header.columns.0.aggregation',
+    ]);
+  });
+
+  it('refuses a value map key the dashboard request cannot carry', () => {
+    // Parsed from text, as the store holds it: a literal would set the prototype.
+    const card = (map: string): unknown =>
+      JSON.parse(`{"id":"w1","title":"t","type":"card","expressions":["m"],"span":4,"rowSpan":2,${map}}`);
+    const problems = (map: string): string[] =>
+      paths(templateReadProblems('layer', 'GENERAL', layer({ dashboards: { service: [card(map)] } })));
+    expect(problems('"valueMap":{"1":"Ready"},"valueColors":{"Ready":"ok"}')).toEqual([]);
+    expect(problems('"valueMap":{"__proto__":5}')).toEqual(['dashboards.service.0.valueMap.__proto__']);
+    expect(problems('"valueColors":{"__proto__":"ok"}')).toEqual(['dashboards.service.0.valueColors.__proto__']);
+    expect(problems('"valueMap":{"1":5}')).toEqual(['dashboards.service.0.valueMap.1']);
+    expect(problems('"valueMap":[]')).toEqual(['dashboards.service.0.valueMap']);
+  });
+
   it('refuses more header columns than the service list request accepts', () => {
     const columns = Array.from({ length: 11 }, (_, i) => ({ metric: `m${i}`, label: `M${i}` }));
     expect(paths(templateReadProblems('layer', 'GENERAL', layer({ 'layer-header': { columns } })))).toEqual([
@@ -120,6 +145,25 @@ describe('read check — what took a page down is refused', () => {
 
   it('refuses an overview with no widget list', () => {
     expect(paths(templateReadProblems('overview', 'ops', { id: 'ops', title: 'Ops' }))).toEqual(['widgets']);
+  });
+
+  it('refuses an overview widget with no type, though a type it does not know is served', () => {
+    const overview = { id: 'ops', title: 'Ops', widgets: [{ id: 'w', title: 'W', layer: 'GENERAL' }] };
+    expect(paths(templateReadProblems('overview', 'ops', overview))).toEqual(['widgets.0.type']);
+  });
+
+  it('names what each accepted form of a value wanted', () => {
+    const content = layer({
+      deployment: { roleToRole: [{ from: 'a', to: 'b', primary: 5, metrics: [] }] },
+    });
+    expect(templateReadProblems('layer', 'GENERAL', content)).toEqual([
+      {
+        path: ['deployment', 'roleToRole', 0, 'primary'],
+        message:
+          'matches none of the accepted forms: Invalid input: expected string, received number; ' +
+          'Invalid input: expected array, received number',
+      },
+    ]);
   });
 
   it('holds an alarm page to the schema its reader already applied', () => {

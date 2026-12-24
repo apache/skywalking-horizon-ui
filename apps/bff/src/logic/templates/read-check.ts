@@ -63,12 +63,13 @@ export interface TemplateProblem {
   offset?: number;
 }
 
-const STRUCTURAL_CODES: ReadonlySet<string> = new Set([
-  'invalid_type',
-  'invalid_union',
-  'invalid_union_discriminator',
-  'invalid_literal',
-]);
+/** A wrong type or a missing required field. Zod gives an enum field one code
+ *  for both that and a value it does not list; the input tells them apart. An
+ *  unlisted value may be a newer Horizon's, so it is not refused. */
+function isStructural(issue: ZodIssue): boolean {
+  if (issue.code === 'invalid_value') return typeof issue.input !== 'string';
+  return issue.code === 'invalid_type' || issue.code === 'invalid_union';
+}
 
 /** Paths the SPA forwards verbatim to a strict request body. */
 function forwardedVerbatim(path: ReadonlyArray<string | number>): boolean {
@@ -83,17 +84,22 @@ function issueMessage(issue: ZodIssue): string {
   if (issue.code !== 'invalid_union') return issue.message;
   // "Invalid input" names nothing; say what each accepted form wanted instead.
   const wanted = new Set(
-    issue.unionErrors.map((e) => e.issues[0]?.message).filter((m): m is string => !!m),
+    issue.errors.map((branch) => branch[0]?.message).filter((m): m is string => !!m),
   );
   return wanted.size > 0 ? `matches none of the accepted forms: ${[...wanted].join('; ')}` : issue.message;
 }
 
+/** Zod types a path segment as any property key; parsed JSON has no symbols. */
+export function issuePath(issue: ZodIssue): Array<string | number> {
+  return issue.path.map((seg) => (typeof seg === 'symbol' ? String(seg) : seg));
+}
+
 function toProblems(issues: readonly ZodIssue[]): TemplateProblem[] {
-  return issues.map((i) => ({ path: [...i.path], message: issueMessage(i) }));
+  return issues.map((i) => ({ path: issuePath(i), message: issueMessage(i) }));
 }
 
 function parsedIssues(schema: ZodType, content: unknown): ZodIssue[] {
-  const v = schema.safeParse(content);
+  const v = schema.safeParse(content, { reportInput: true });
   return v.success ? [] : v.error.issues;
 }
 
@@ -104,11 +110,11 @@ export function templateReadProblems(kind: TemplateKind, key: string, content: u
     case 'layer':
       return toProblems(
         parsedIssues(layerTemplatePushSchema, content).filter(
-          (i) => STRUCTURAL_CODES.has(i.code) || (i.code !== 'unrecognized_keys' && forwardedVerbatim(i.path)),
+          (i) => isStructural(i) || (i.code !== 'unrecognized_keys' && forwardedVerbatim(issuePath(i))),
         ),
       );
     case 'overview':
-      return toProblems(parsedIssues(overviewTemplatePushSchema, content).filter((i) => STRUCTURAL_CODES.has(i.code)));
+      return toProblems(parsedIssues(overviewTemplatePushSchema, content).filter(isStructural));
     case 'alert':
       return toProblems(parsedIssues(alertTemplateSchemaFor(key), content));
     case 'infra-3d':
