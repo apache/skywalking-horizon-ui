@@ -159,7 +159,10 @@ export const MESH_DP_LAYER = 'mesh_dp';
  * which would look like a tail that shows no new line.
  */
 export const POD_LOG_SERVICE = 'details';
-/** MESH_DP names services `<workload>.<namespace>`; bookinfo runs in default. */
+/**
+ * MESH_DP names services `<workload>.<namespace>`, and OAP's Kubernetes lookup
+ * names Pods `<pod>.<namespace>`; bookinfo runs in default.
+ */
 export const MESH_DP_SUFFIX = '\\.default';
 
 /**

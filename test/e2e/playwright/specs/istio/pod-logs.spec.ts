@@ -17,7 +17,7 @@
 
 import { test, expect } from '../support/diagnostics.js';
 import { selectService } from '../support/layer.js';
-import { MESH_LAYER, POD_LOG_SERVICE } from '../fixture.js';
+import { MESH_DP_SUFFIX, MESH_LAYER, POD_LOG_SERVICE } from '../fixture.js';
 
 // A Pod log comes from the Kubernetes API, so it needs a cluster, and following
 // it is what no unit test proves: every hop from the container to the page has
@@ -31,14 +31,19 @@ test('the Pod Logs tab follows a container as it writes', async ({ page, pageErr
     if (r.method() === 'POST' && r.url().includes('/pod-logs')) asked.add(new URL(r.url()).pathname);
   });
 
-  await page.goto(`/layer/${MESH_LAYER}/pod-logs`);
-  await selectService(page, POD_LOG_SERVICE);
-
   const control = (label: string) =>
     page.locator('.pod-logs label.ctrl').filter({ has: page.locator('.lbl', { hasText: label }) }).locator('select');
 
-  const pod = control('Pod').locator('option', { hasText: new RegExp(`^${POD_LOG_SERVICE}-`) }).first();
-  await expect(pod).toBeAttached({ timeout: 45_000 });
+  // The mesh layer lists one Pod twice, in no fixed order: as `<pod>.<namespace>`
+  // from OAP's Kubernetes lookup, and as `<pod>` without the attributes OAP
+  // finds the Pod by. The page asks for the list once, so load it again until
+  // the first one is there.
+  const pod = control('Pod').locator('option', { hasText: new RegExp(`^${POD_LOG_SERVICE}-.+${MESH_DP_SUFFIX}$`) });
+  await expect(async () => {
+    await page.goto(`/layer/${MESH_LAYER}/pod-logs`);
+    await selectService(page, POD_LOG_SERVICE);
+    await expect(pod).toHaveCount(1, { timeout: 5_000 });
+  }).toPass({ timeout: 45_000 });
   await control('Pod').selectOption((await pod.getAttribute('value'))!);
   // The Pod also runs the Envoy sidecar, so say which container.
   await control('Container').selectOption(POD_LOG_SERVICE);
