@@ -108,4 +108,12 @@ describe('the list of a TraceQL query', () => {
     expect(list.get('.tql-incomplete').text()).toContain('the storage is gone');
     expect(list.findAll('.tr-row-card')).toHaveLength(1);
   });
+
+  it('says none of it about a lookup by trace id', async () => {
+    const list = await listOf({ streamed: true, cappedAt: 30, incomplete: 'the storage is gone' });
+    await list.findAll('.seg button')[2]!.trigger('click');
+    expect(list.find('.tql-api').exists()).toBe(false);
+    expect(list.find('.tql-incomplete').exists()).toBe(false);
+    expect(list.get('.tql-list-head').text()).not.toContain('capped');
+  });
 });

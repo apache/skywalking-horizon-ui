@@ -197,6 +197,12 @@ describe('an OAP that streams OTLP traces', () => {
     expect(await get(search())).toEqual({ ds: 'otlp', traces: [], reachable: false, error: 'storage is gone' });
   });
 
+  it('reports a query that failed before the stream began as a failure, and does not ask the search', async () => {
+    const get = await build(problem(500, 'storage is gone'), [{}]);
+    expect(await get(search())).toEqual({ ds: 'otlp', traces: [], reachable: false, error: 'storage is gone' });
+    expect(asked).toHaveLength(1);
+  });
+
   it('shows the message for an expression OAP refuses, and does not ask the search for the same', async () => {
     const get = await build(problem(400, 'condition.query is not supported: Unsupported kind: foo'));
     expect(await get(search({ q: '{kind="foo"}' }))).toEqual({
@@ -216,6 +222,12 @@ describe('an OAP that streams OTLP traces', () => {
       traceId: ID, rootService: 'shop', rootName: 'GET /shop', startMs: T0, durationMs: 100, spanCount: 2,
       services: ['shop', 'stock'], serviceEntry: { service: 'stock', offsetMs: 40, durationMs: 60, kind: '' }, isError: true,
     }]);
+  });
+
+  it.each([[1, 0], [0, 1]])('keeps a failure of a service that is in both parts (%i and %i errors)', async (one, other) => {
+    const parts = [row({ errors: one }), row({ rootFound: false, atMs: 40, errors: other })];
+    const get = await build(streamOf(header(true), ...parts, trailer('EXHAUSTED')));
+    expect((await get(search())).traces).toMatchObject([{ isError: true }]);
   });
 
   it('names the root by the part that has it, when a span of the other part started before', async () => {
