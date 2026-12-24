@@ -49,6 +49,9 @@ import type {
   TraceQLTraceRow,
 } from '@skywalking-horizon-ui/api-client';
 import { attributesReportError } from '@skywalking-horizon-ui/api-client';
+import { fmtSecond } from '../util/window.js';
+import type { GraphqlOptions } from './graphql.js';
+import { openOapStream, type StreamCompletion } from './stream-query.js';
 import { wireFetch } from './wire-log.js';
 import type { HorizonConfig } from '../config/schema.js';
 
@@ -367,6 +370,99 @@ export async function traceqlSearch(
   });
   const focus = focusServiceOf(query.q);
   return (raw.traces ?? []).map((t) => toRow(opts.ds, t, focus));
+}
+
+/** A trace as the stream sends it. */
+interface WireStreamedTrace extends WireSearchTrace {
+  /** Whether the root span is here. If not, the root's names are those of the
+   *  first span. */
+  rootFound?: boolean;
+}
+
+export interface StreamedOtlpTraces {
+  traces: TraceQLTraceRow[];
+  /** Whether the storage has more. The number of rows does not tell, see
+   *  `TraceQLTraceListResponse.cappedAt`. */
+  limitReached: boolean;
+  incomplete?: string;
+}
+
+/**
+ * The OTLP trace list from OAP's streaming query API, or null when this OAP or
+ * its storage does not stream it. The rows are those of `/otlp/api/search`, and
+ * their `serviceStats` count every span OAP would find with `status="error"`,
+ * so they need no second search for the failed ones.
+ *
+ * Rows that arrived before a failure are kept, and the reason is returned with
+ * them. With no row there is nothing to keep, and the failure is thrown.
+ */
+export async function streamOtlpTraces(
+  opts: GraphqlOptions,
+  query: TraceQLSearchQuery,
+  offsetMinutes: number,
+): Promise<StreamedOtlpTraces | null> {
+  const q = query.q?.trim();
+  const answer = await openOapStream<WireStreamedTrace>(opts, 'otlp-traces', {
+    condition: {
+      ...(q ? { query: q } : {}),
+      queryDuration: {
+        start: fmtSecond(query.startMs, offsetMinutes),
+        end: fmtSecond(query.endMs, offsetMinutes),
+        step: 'SECOND',
+      },
+      queryOrder: 'BY_START_TIME',
+      limit: query.limit,
+    },
+  });
+  if (answer.kind === 'unavailable') return null;
+  if (answer.kind === 'refused') throw new TraceQLHttpError(answer.status, answer.detail, answer.detail);
+  const found = new Map<string, WireStreamedTrace>();
+  let completion: StreamCompletion | undefined;
+  let incomplete: string | undefined;
+  try {
+    for await (const batch of answer.batches) {
+      for (const row of batch.rows) {
+        const id = row.traceID ?? '';
+        const earlier = found.get(id);
+        found.set(id, earlier ? joinedParts(earlier, row) : row);
+      }
+      completion = batch.completion;
+    }
+  } catch (err) {
+    if (found.size === 0) throw err;
+    incomplete = err instanceof Error ? err.message : String(err);
+  }
+  const focus = focusServiceOf(q);
+  return {
+    traces: [...found.values()].map((t) => toRow('otlp', t, focus)),
+    limitReached: completion === 'LIMIT_REACHED',
+    ...(incomplete ? { incomplete } : {}),
+  };
+}
+
+/** One trace from its two rows: read over two stages of BanyanDB, each row has
+ *  the spans of one stage. */
+function joinedParts(a: WireStreamedTrace, b: WireStreamedTrace): WireStreamedTrace {
+  const [first, second] = num(a.startTimeUnixNano) <= num(b.startTimeUnixNano) ? [a, b] : [b, a];
+  const named = second.rootFound && !first.rootFound ? second : first;
+  const secondStartsAtMs = (num(second.startTimeUnixNano) - num(first.startTimeUnixNano)) / 1e6;
+  const serviceStats: NonNullable<WireSearchTrace['serviceStats']> = { ...first.serviceStats };
+  for (const [service, stat] of Object.entries(second.serviceStats ?? {})) {
+    const known = serviceStats[service];
+    serviceStats[service] = {
+      spanCount: (known?.spanCount ?? 0) + (stat.spanCount ?? 0),
+      errorCount: (known?.errorCount ?? 0) + (stat.errorCount ?? 0),
+    };
+  }
+  return {
+    ...first,
+    rootFound: named.rootFound,
+    rootServiceName: named.rootServiceName,
+    rootTraceName: named.rootTraceName,
+    durationMs: Math.max(num(first.durationMs), Math.round(secondStartsAtMs + num(second.durationMs))),
+    spanSets: [...(first.spanSets ?? []), ...(second.spanSets ?? [])],
+    serviceStats,
+  };
 }
 
 /**

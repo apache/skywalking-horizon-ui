@@ -35,10 +35,11 @@ Two things that have cost real time:
 
 `oap.auth` (basic) and `oap.timeoutMs` apply to all of them.
 
-**The streaming query API is an alternative to GraphQL, never the only way to
-read something.** Only OAP can say whether it is there: 501 is a storage that
-cannot stream, 404 an OAP without the API, and both mean "ask GraphQL". For Pod
-logs a 404 with a problem body is an answer instead: no such Pod or container.
+**The streaming query API is an alternative to another query, never the only way
+to read something.** Only OAP can say whether it is there: 501 is a storage that
+cannot stream, 404 an OAP without the API, and both mean "ask the other one":
+GraphQL, or for the OTLP trace list the TraceQL search. For Pod logs a 404 with a
+problem body is an answer instead: no such Pod or container.
 Never decide it from the storage backend or the OAP version. `client/stream-query.ts`
 is the only caller: it remembers "not available" per source for five minutes,
 and it does not remember a busy OAP (429). A stream is complete only when its

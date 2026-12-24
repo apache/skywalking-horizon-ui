@@ -23,6 +23,10 @@
  * stateful or shared to own — except the availability probe, which lives in
  * `logic/traceql/`.
  *
+ * The OTLP list is read from OAP's streaming query API when OAP and its storage
+ * offer it, and from the search otherwise. Everything else, opening a trace of
+ * that list included, has the Tempo API only.
+ *
  * Two answers are deliberately NOT failures:
  *   - a 404 from a by-id read means the trace is not there;
  *   - a 400 carries OAP's own message for an expression it refused, which the
@@ -49,12 +53,15 @@ import type { AuthDeps } from '../../user/middleware.js';
 import { requireAuth } from '../../user/middleware.js';
 import {
   buildTraceQLOpts,
+  streamOtlpTraces,
   traceqlSearch,
   traceqlTagValues,
   traceqlTags,
   traceqlTraceById,
   TraceQLHttpError,
 } from '../../client/traceql.js';
+import { buildOapOpts } from '../../client/graphql.js';
+import { getServerOffsetMinutes } from '../../util/window.js';
 import { traceqlSourceStatus, traceqlSources } from '../../logic/traceql/availability.js';
 import { fillTraceStatuses } from '../../logic/traceql/status.js';
 import { resolveEffectiveLayer } from '../../logic/layers/effective.js';
@@ -223,13 +230,27 @@ export function registerTraceQLRoutes(app: FastifyInstance, deps: TraceQLRouteDe
       const window = windowOf(q);
       if (!window) return reply.code(400).send({ error: 'invalid_window' });
 
-      const opts = buildTraceQLOpts(deps.config.current, ds, deps.fetch, clientGone(reply));
+      const gone = clientGone(reply);
+      const opts = buildTraceQLOpts(deps.config.current, ds, deps.fetch, gone);
       if (!opts) {
-        return reply.send({ ds, traces: [], capped: false, reachable: false } satisfies TraceQLTraceListResponse);
+        return reply.send({ ds, traces: [], reachable: false } satisfies TraceQLTraceListResponse);
       }
       const maxRows = deps.config.current.performance.limits.maxPageSize.traces;
       const limit = Math.max(1, Math.min(maxRows, Number(q.limit) || 20));
       try {
+        if (ds === 'otlp') {
+          const streamed = await streamOtlpTraces(
+            buildOapOpts(deps.config.current, deps.fetch, gone),
+            { q: q.q, ...window, limit },
+            await getServerOffsetMinutes(deps.config, deps.fetch, gone),
+          );
+          if (streamed) {
+            const { limitReached, ...list } = streamed;
+            return reply.send({
+              ds, ...list, ...(limitReached ? { cappedAt: limit } : {}), reachable: true, streamed: true,
+            } satisfies TraceQLTraceListResponse);
+          }
+        }
         const found = await traceqlSearch(opts, { q: q.q, ...window, limit });
         // The search response cannot say whether a trace failed, so a second
         // pass asks the backend for the failures by id.
@@ -239,7 +260,7 @@ export function registerTraceQLRoutes(app: FastifyInstance, deps: TraceQLRouteDe
         return reply.send({
           ds,
           traces,
-          capped: traces.length >= limit,
+          ...(traces.length >= limit ? { cappedAt: limit } : {}),
           reachable: true,
         } satisfies TraceQLTraceListResponse);
       } catch (e) {
@@ -247,7 +268,6 @@ export function registerTraceQLRoutes(app: FastifyInstance, deps: TraceQLRouteDe
         return reply.send({
           ds,
           traces: [],
-          capped: false,
           reachable: refused !== null,
           error: refused ?? failureText(e),
         } satisfies TraceQLTraceListResponse);
