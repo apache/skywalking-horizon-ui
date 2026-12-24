@@ -60,7 +60,9 @@
 # Must also be at or after edf43f3f30 (#14213), which stores an OTLP log
 # record's trace id and span id and reads logs by an OTLP or Zipkin span: the
 # `genai` case opens both from its traces.
-SW_OAP_COMMIT=bd8f2764dbcaa6ab887fd8a9110820a16f33a33c
+# Must also be at or after 198c0398ba (#14390), which streams a trace query over
+# HTTP: the `trace-stream` spec reads the trace lists through it.
+SW_OAP_COMMIT=198c0398ba8e40d20112fd9ef161549cc76eb087
 
 # The AI Sessionizer, which builds a conversation and pushes it to OAP. Only
 # the `ai-agent` case runs it, and only once: a conversation is a chain of
@@ -78,8 +80,11 @@ SW_AI_SESSIONIZER_COMMIT=fc04fa1248ddf495736106f17fd70057212bc97e
 # it, a stream query in time order applied its tag filter after the limit, so a
 # log read by trace id missed stored lines (apache/skywalking#14215): the
 # `trace-logs` specs list the lines a trace wrote.
-# A main-branch commit, ahead of the v0.11.0 release OAP's own e2e pins.
-SW_BANYANDB_COMMIT=88245d3965b6a28c329d1c9ef36aaafecec6144f
+# Must also be at or after 4f0c15f7 (apache/skywalking-banyandb#1548), the first
+# to stream a trace query. Before it OAP answers 501 and Horizon reads GraphQL,
+# so the `trace-stream` spec fails.
+# The main-branch commit OAP's own e2e pins.
+SW_BANYANDB_COMMIT=754b34e0d3835011bf8b2efbbd64d1ae4a0d027f
 
 # Java agent image. Carries the agent at /skywalking/agent and presets
 # JAVA_TOOL_OPTIONS, so the demo services need no -javaagent of their own.

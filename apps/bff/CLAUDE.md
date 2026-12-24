@@ -14,7 +14,7 @@ URL, and using the wrong one fails in a way that reads like "OAP is broken".
 
 | Config | Default | Carries |
 |---|---|---|
-| `oap.queryUrl` | `http://127.0.0.1:12800` | GraphQL query-protocol + `/status/*` |
+| `oap.queryUrl` | `http://127.0.0.1:12800` | GraphQL query-protocol + `/status/*` + the streaming query API `/query/stream/*` |
 | `oap.adminUrl` | `http://127.0.0.1:17128` | runtime rule mgmt, DSL/MQE/OAL, inspect, live debug, `/ui-management/*` |
 | `oap.zipkinUrl` | `http://127.0.0.1:9412/zipkin` | the Zipkin-compatible trace API |
 | `oap.traceql.url` + `.nativePath` / `.zipkinPath` / `.otlpPath` | `http://127.0.0.1:3200`, `/skywalking`, `/zipkin`, `/otlp` | OAP's TraceQL (Tempo) service, one context path per datasource; `url: ''` turns it off |
@@ -34,6 +34,15 @@ Two things that have cost real time:
   admin hostname through DNS to find every node IP and probes each.
 
 `oap.auth` (basic) and `oap.timeoutMs` apply to all of them.
+
+**The streaming query API is an alternative to GraphQL, never the only way to
+read something.** Only OAP can say whether it is there: 501 is a storage that
+cannot stream, 404 an OAP without the API, and both mean "ask GraphQL". Never
+decide it from the storage backend or the OAP version. `client/stream-query.ts`
+is the only caller: it remembers "not available" per source for five minutes,
+and it does not remember a busy OAP (429). A stream is complete only when its
+`trailer` arrives; rows before a break are real, but the list has to say that it
+is not all.
 
 Two things about the TraceQL datasources, because both fail quietly. Their `start` / `end`
 are **UNIX seconds**, and on the native
