@@ -69,3 +69,18 @@ test('a deep link resolves to a rendered route, not a 404', async ({ page }) => 
   await expect(page.locator('#app')).toBeVisible();
   await expect(page.locator('input[name="password"]')).toHaveCount(0);
 });
+
+test('the auto-refresh menu opens above the connectivity banner', async ({ page }) => {
+  await page.route('**/api/oap/info*', async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...(await res.json()), reachable: false } });
+  });
+  await page.goto('/');
+  await expect(page.locator('.banner')).toBeVisible();
+
+  // The banner sits right below the topbar, where the menu opens. A covered
+  // item is still "visible", so only a real click tells the two apart.
+  await page.locator('.refresh-caret').click();
+  await page.locator('.rf-toggle').click({ timeout: 10_000 });
+  await expect(page.locator('.refresh-countdown')).toHaveText('Off');
+});
