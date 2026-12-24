@@ -35,10 +35,12 @@ Two things that have cost real time:
 
 `oap.auth` (basic) and `oap.timeoutMs` apply to all of them.
 
-**The streaming query API is an alternative to GraphQL, never the only way to
-read something.** Only OAP can say whether it is there: 501 is a storage that
-cannot stream, 404 an OAP without the API, and both mean "ask GraphQL". Never
-decide it from the storage backend or the OAP version. `client/stream-query.ts`
+**The streaming query API is an alternative to another query, never the only way
+to read something.** Only OAP can say whether it is there: 501 is a storage that
+cannot stream, 404 an OAP without the API, and both mean "ask the other one":
+GraphQL, or for the OTLP trace list the TraceQL search. For Pod logs a 404 with a
+problem body is an answer instead: no such Pod or container.
+Never decide it from the storage backend or the OAP version. `client/stream-query.ts`
 is the only caller: it remembers "not available" per source for five minutes,
 and it does not remember a busy OAP (429). A stream is complete only when its
 `trailer` arrives; rows before a break are real, but the list has to say that it
@@ -133,7 +135,7 @@ it empties it. A Cold toggle would blank the alarm list and the entity pickers.
 | Sends `coldStage` | Never sends it |
 |---|---|
 | `trace.ts` — traces, native and Zipkin alike | `alarms.ts` — `/api/alarms`, `/api/alarms/count` |
-| `zipkin.ts` — the Zipkin list and trace-by-id (`coldStage` is OAP's own addition to the Zipkin API, bounded by `endTs` + `lookback`) | |
+| `zipkin.ts` — the Zipkin list and trace-by-id (`coldStage` is OAP's own addition to the Zipkin API, bounded by `endTs` + `lookback`) | `pod-log.ts` — Pod logs, which come from Kubernetes and not from storage |
 | `log.ts`, `browser-errors.ts` — logs | `instance.ts` — the instance picker |
 | `dashboard.ts`, `landing.ts`, `explore.ts` — metrics | `endpoint.ts` — the endpoint picker |
 | `mqe-exec.ts` — one metric expression, run from the template editor | `alarm-pages.ts` — `/api/alarms/pages`, which reads only the template store |

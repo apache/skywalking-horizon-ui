@@ -85,17 +85,24 @@ The pager at the foot shows the current page and the row count on it; **Prev** /
 
 ## Pod logs
 
-The **Pod Logs** tab tails a Kubernetes pod's container logs live. There is no stored history to page through — each refresh pulls the trailing window straight from the Kubernetes API through OAP, shows it, and discards it. Nothing is persisted.
+The **Pod Logs** tab tails a Kubernetes pod's container logs live. There is no stored history to page through — the lines come straight from the Kubernetes API through OAP, and nothing is persisted.
 
 ### Starting a tail
 
 1. Pick a service in the header, then pick a **Pod** (a service instance) — the page is pinned to one pod at a time.
 2. Pick a **Container**. Horizon lists the pod's containers and auto-selects the first; switch if the pod runs more than one.
-3. Choose the look-back **Window** (**Last 30s**, **1m**, **5m**, **15m**, or **30m**) — how far back each poll reaches.
-4. Choose the poll **Interval** (**2s**, **5s**, **10s**, or **30s**) — how often the window is re-fetched while live.
-5. Press **Start**. The trailing window streams into a read-only viewer and re-polls on the interval until you press **Pause**. The header shows a live indicator, the line count, and how long ago the view last updated.
+3. Choose the look-back **Window** (**Last 30s**, **1m**, **5m**, **15m**, or **30m**) — how far back the tail starts.
+4. Press **Start**. The lines of the window appear in a read-only viewer, and every new line follows as the container writes it, until you press **Pause** or the container stops. The header shows a live indicator, the line count, and how long ago the last line arrived.
 
-Changing the container, window, interval, or filters while tailing re-runs the query with the new settings. The viewer is read-only and keeps the newest line in view as fresh logs arrive.
+Changing the container, window, or filters while tailing restarts the tail with the new settings. The viewer keeps the newest line in view; scroll up to read, and it stays where you are while new lines arrive below. It holds the newest 10,000 lines of a followed log, and the header says how many older ones were not kept.
+
+### Followed or polled
+
+Against SkyWalking 11.2 or later, the log is **followed**: Horizon opens one request to OAP's streaming query API, `/query/stream/pod-logs`, and each line reaches the screen as the container writes it. Horizon opens the request anew about every minute and goes on from the last line, so a sign-out, an expired API token or a change to a role's permissions takes effect within about a minute. A browser tab left in the background for 30 seconds lets go of its request, and picks up the lines it missed when you return to it. After more than 30 minutes away, or with the computer asleep that long, it starts again from the window, because Horizon reads a Pod log no further back than that. Kubernetes keeps only the current log file of a container: when the file was rotated in between, the lines before the rotation are missing.
+
+Otherwise the log is **polled**, as every earlier release did: the whole window is read again and replaced on an **Interval** (**2s**, **5s**, **10s**, or **30s**), a control that appears beside **Window** only then. That is the case with an OAP before 11.2, with a gateway in front of OAP that lets only `/graphql` through, and while OAP already follows as many logs as it may (`SW_QUERY_STREAM_MAX_FOLLOW_STREAMS`, 50 by default). There is nothing to configure in Horizon; press **Pause** and **Start** to let it try to follow again. An OAP found not to offer the stream is asked again after five minutes. Read over GraphQL, a window holds the first 10,000 lines at most and nothing says when there were more, so pick a shorter **Window** for a container that writes a lot.
+
+When lines come seconds late and many at once, a proxy between the browser and Horizon may be holding them back — see [Server](../setup/server.md#behind-a-buffering-proxy).
 
 ### Include and exclude filters
 
@@ -103,15 +110,19 @@ Two filter rows narrow what the tail shows. **Include** keeps only lines that ma
 
 ### Time precision
 
-Pod-log windows are **second-precision** — this is a live tail, anchored at the current second. OAP caps a single tail window at **30 minutes**; the longest selectable window is **Last 30m**.
+Pod-log windows are **second-precision** — this is a live tail, anchored at the current second. The longest window is **Last 30m**.
 
 ### Troubleshooting pod logs
 
-On-demand pod logs are **disabled by default on OAP** because container logs can leak secrets. When the feature is off, or when the pod can't be resolved, OAP returns a reason instead of data and Horizon shows it in a banner rather than an empty pane. Two common cases:
+On-demand pod logs are **disabled by default on OAP** because container logs can leak secrets. When the feature is off, or when the pod can't be resolved, OAP returns a reason instead of data and Horizon shows it in a banner rather than an empty pane. The common cases:
 
-- **"Logs unavailable" with a reason.** If the reason indicates the feature is off, enable on-demand pod logs on the OAP side. If it indicates the pod wasn't found, the instance you picked points at a pod that no longer exists (a finished rollout or a scaled-down replica) — pick a currently-running pod.
+- **"Logs unavailable" with a reason.** If the reason indicates the feature is off, enable on-demand pod logs on the OAP side by setting `SW_ENABLE_ON_DEMAND_POD_LOG=true`. If it indicates the pod wasn't found, the instance you picked points at a pod that no longer exists (a finished rollout or a scaled-down replica) — pick a currently-running pod.
 
-- **The tail stops on its own.** A pod that vanishes mid-tail (a rollout or scale-down) makes the next poll fail; Horizon stops the loop and surfaces the reason rather than spinning on errors. Re-pick a live pod and **Start** again.
+- **"The container stopped."** The container ended while it was followed — a rollout, a scale-down or a crash. Its last lines stay on screen. Press **Start** to tail the container again if it was restarted, or pick a running pod.
+
+- **"OAP stopped before the end, so lines may be missing."** A read of the window broke off, for the reason given. The lines that had arrived are shown; the next poll, or **Refresh** on Log inspect, reads the window again.
+
+- **The tail stops with another message.** The connection broke soon after the tail started, or a poll failed. The lines read before a broken connection stay on screen. Press **Start** to try again.
 
 ## Permissions
 

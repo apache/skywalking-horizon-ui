@@ -177,6 +177,13 @@ The switch beside the title picks between:
 
 Nothing is queried until you press **Run query**.
 
+### Where the OTLP list comes from
+
+Against SkyWalking 11.2 or later with BanyanDB 0.13 or later, *OTLP Traces* reads its list from OAP's streaming query API, and the list header names it: `/query/stream/otlp-traces`. The traces are the ones the TraceQL search returns, and a query whose page you leave stops in OAP and in BanyanDB. Where BanyanDB keeps a warm stage, a trace can be split between the hot and the warm stage; if its second part is beyond the **Limit**, its row shows the name and the duration of the first part, and opening it shows the whole trace. Everywhere else the list comes from the TraceQL search, and the header names nothing. So it does for a time range that lies before a daylight-saving change of OAP's clock. There is nothing to configure in Horizon, and the row still needs its [TraceQL URL](../setup/oap.md#traceql-trace-stores-oaptraceql): opening a trace, the trace id lookup and the suggestions read that API.
+
+- **"capped at 30 — narrow the query"** beside fewer than 30 traces means OAP read as many traces as the **Limit** allows and left some out, because no single span in them matches the whole expression. Matching traces may lie beyond the limit, so narrow the query or the time range, or raise the limit. A list from the TraceQL search leaves out the same traces without a word.
+- **"OAP stopped before the end, so traces may be missing."** means OAP or its storage failed while it was sending the list; the reason follows. The traces that arrived stay listed and can be opened. Run the query again, and if it keeps happening, narrow the time range or look at the OAP log.
+
 ### What the editor checks
 
 Horizon checks one thing: that the query names fields it can place in this store's **schema**. Open **Schema reference** under the editor to see them — the intrinsics `duration`, `name` and `status`, the resource attributes for that store, and the span tags it reported for the window you are querying. Clicking any of them inserts it.

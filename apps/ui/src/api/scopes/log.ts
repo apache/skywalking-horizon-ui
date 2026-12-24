@@ -20,10 +20,15 @@ import type {
   LogQueryRequest,
   LogType,
   LogsResponse,
+  PodLogFollowEvent,
+  PodLogFollowRefusal,
+  PodLogLine,
   TraceLogsRequest,
   TraceLogsResponse,
 } from '@skywalking-horizon-ui/api-client';
 import type { BffClient } from '../client';
+
+export type { PodLogLine };
 
 /** `bff.log` — log query + facets + tag autocomplete. */
 export class LogApi {
@@ -100,15 +105,52 @@ export class LogApi {
     );
   }
 
-  /** Tail one container's logs over a rolling SECOND window. */
-  podLogs(layerKey: string, body: PodLogsRequest): Promise<PodLogsResponse> {
+  /** One container's logs over a rolling SECOND window. */
+  podLogs(layerKey: string, body: PodLogsRequest, signal?: AbortSignal): Promise<PodLogsResponse> {
     return this.bff.request<PodLogsResponse>(
       'POST',
       `/api/layer/${encodeURIComponent(layerKey)}/pod-logs`,
       body,
+      undefined,
+      signal,
     );
   }
+
+  /** The same window, and then every line as the container writes it. Ends when
+   *  `signal` aborts, and with it the read in OAP and in Kubernetes. */
+  async followPodLogs(layerKey: string, body: PodLogFollowRequest, signal: AbortSignal): Promise<PodLogFollow> {
+    const res = await this.bff.response(
+      'POST',
+      `/api/layer/${encodeURIComponent(layerKey)}/pod-logs/follow`,
+      body,
+      undefined,
+      signal,
+    );
+    if (!res.body || !(res.headers.get('content-type') ?? '').includes('application/x-ndjson')) {
+      return (await res.json()) as PodLogFollowRefusal;
+    }
+    return { outcome: 'open', events: readEvents(res.body) };
+  }
 }
+
+/** One JSON object per line. A line that never got its line break is one the
+ *  BFF did not finish, and is left out. */
+async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<PodLogFollowEvent, void> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let held = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    const lines = (held + decoder.decode(value, { stream: true })).split('\n');
+    held = lines.pop() ?? '';
+    for (const line of lines) yield JSON.parse(line) as PodLogFollowEvent;
+  }
+}
+
+export type PodLogFollow =
+  | { outcome: 'open'; events: AsyncGenerator<PodLogFollowEvent, void> }
+  | PodLogFollowRefusal;
 
 export interface PodContainersResponse {
   containers: string[];
@@ -126,14 +168,17 @@ export interface PodLogsRequest {
   excludingKeywordsOfContent?: string[];
 }
 
-export interface PodLogLine {
-  content: string;
-  /** ms epoch (BFF converts OAP's epoch-seconds), or null. */
-  timestamp: number | null;
+export interface PodLogFollowRequest extends PodLogsRequest {
+  /** Go on from this time instead of from the start of the window. */
+  sinceMs?: number;
 }
 
 export interface PodLogsResponse {
   lines: PodLogLine[];
+  /** Older lines of the window that were left out. */
+  dropped?: number;
+  /** Why OAP stopped after `lines`, when they may not be all. */
+  incomplete?: string;
   errorReason: string | null;
   reachable: boolean;
   error?: string;

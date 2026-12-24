@@ -153,7 +153,16 @@ export const MESH_HEADER_SERVICES = [...MESH_SERVICES, 'UNKNOWN'];
  * stats off this one — and those are instance-scoped, one Envoy per pod.
  */
 export const MESH_DP_LAYER = 'mesh_dp';
-/** MESH_DP names services `<workload>.<namespace>`; bookinfo runs in default. */
+/**
+ * The workload whose Pod log the mesh case follows. `details` writes a line for
+ * every request; `productpage` and `reviews` write nothing after they started,
+ * which would look like a tail that shows no new line.
+ */
+export const POD_LOG_SERVICE = 'details';
+/**
+ * MESH_DP names services `<workload>.<namespace>`, and OAP's Kubernetes lookup
+ * names Pods `<pod>.<namespace>`; bookinfo runs in default.
+ */
 export const MESH_DP_SUFFIX = '\\.default';
 
 /**
@@ -183,6 +192,9 @@ export const GENAI_PROVIDER = 'openai';
 export const GENAI_MODEL = 'gpt-4.1-mini-2025-04-14';
 export const NATIVE_GENAI_CALLER = 'e2e-spring-ai';
 export const OTLP_GENAI_CALLER = 'e2e-otel-python';
+/** The layer the OTLP caller declares, see `OTEL_RESOURCE_ATTRIBUTES` in the
+ *  genai case. */
+export const OTLP_LAYER = 'otlp_general';
 export const ZIPKIN_GENAI_CALLER = 'e2e-zipkin-python';
 /** The judge's tasks, from cases/genai/ai-evaluation.yml. */
 export const GENAI_TASKS = ['Faithfulness', 'TaskCompletion'];

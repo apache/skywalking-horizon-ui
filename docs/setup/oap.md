@@ -29,7 +29,7 @@ oap:
 | `traceql.nativePath` | string | `/skywalking` | no | Context path of the datasource over the SkyWalking-native spans — OAP's `restContextPathSkywalking`. |
 | `traceql.zipkinPath` | string | `/zipkin` | no | Context path of the datasource over the Zipkin spans — OAP's `restContextPathZipkin`. |
 | `traceql.otlpPath` | string | `/otlp` | no | Context path of the datasource over the OTLP spans OAP stored as they arrived — OAP's `restContextPathOTLP`. Needs `receiver-otel.otlpTraceStorage: otlp`. |
-| `timeoutMs` | number | `15000` | no | Per-request HTTP timeout (milliseconds) for all OAP calls. Applies to query, admin, Zipkin. A trace list read from OAP's streaming query API has to start within it, and may then run until OAP ends it (60 seconds by default). Must be positive integer. |
+| `timeoutMs` | number | `15000` | no | Per-request HTTP timeout (milliseconds) for all OAP calls. Applies to query, admin, Zipkin. A trace list or a Pod log read from OAP's streaming query API has to start within it, and may then run until OAP ends it, 60 seconds by default. A Pod log that is followed is opened anew about every minute. Must be positive integer. |
 | `auth.username` | string | — | required if `auth` block present | Basic-auth username. Sent on every outbound OAP call. |
 | `auth.password` | string | — | required if `auth` block present | Basic-auth password. Sent on every outbound OAP call. Use `${VAR}` interpolation, not a literal. |
 
@@ -37,7 +37,7 @@ oap:
 
 | URL | Hit by |
 |---|---|
-| `queryUrl` | GraphQL (`version`, `getTimeInfo`, `checkHealth`, `listLayers`, `listServices`, `getMenuItems`, `listLayerLevels`, `execExpression`, alarm queries, trace queries, log queries, topology queries, profiling queries), and `POST /query/stream/traces`, OAP's streaming query API, for the native trace lists. An OAP or a storage that does not offer it is asked over GraphQL instead, and Horizon tries the streaming API again every five minutes. A gateway in front of `queryUrl` that lets only `/graphql` through has the same effect. |
+| `queryUrl` | GraphQL (`version`, `getTimeInfo`, `checkHealth`, `listLayers`, `listServices`, `getMenuItems`, `listLayerLevels`, `execExpression`, alarm queries, trace queries, log queries, topology queries, profiling queries), and OAP's streaming query API: `POST /query/stream/traces` for the native trace lists, `POST /query/stream/otlp-traces` for the **OTLP Traces** list, and `POST /query/stream/pod-logs` for Pod logs. An OAP or a storage that does not offer one is asked over GraphQL instead, or for OTLP traces through the TraceQL API, and Horizon tries the streaming API again every five minutes. A gateway in front of `queryUrl` that lets only `/graphql` through has the same effect. |
 | `adminUrl` | `/debugging/config/dump`, `/runtime/rule/*`, `/dsl-debugging/*`, `/inspect/metrics`, `/inspect/entities`, `/status/alarm/*`, and — in live template mode — `/ui-management/templates*`. |
 | `zipkinUrl` | Zipkin v2 trace queries, for a layer that exposes the Zipkin trace store. |
 | `traceql.*` | TraceQL searches, tag and tag-value lookups, and trace-by-id reads, for a layer that exposes a TraceQL trace store. |

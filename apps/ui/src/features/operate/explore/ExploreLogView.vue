@@ -30,12 +30,11 @@
   and the conditions to Category + Time + Limit, renders an error list, and
   the row-click popout adds the source-map de-obfuscation control (the same
   resolve flow the per-layer Browser Logs tab uses). The Kubernetes Pod logs
-  source pins a specific pod (instance) + container and does a one-shot
-  on-demand window fetch (the same BFF route the per-layer Pod Logs tab
-  tails) — these logs are never persisted, so there is no cold-stage.
+  source pins a specific pod (instance) + container and follows its log as
+  the per-layer Pod Logs tab does, or reads one window — these logs are never persisted, so there is no cold-stage.
 -->
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue';
 import {
   resolveRecordRange,
   recordRangeWarning,
@@ -166,6 +165,7 @@ const {
   podContainerOptions,
   podInstanceOptions,
   podInstanceSel,
+  podLogTarget,
   beginPodLogRequest,
   isPodLogRequestCurrent,
   finishPodLogRequest,
@@ -254,7 +254,15 @@ const capped = computed<boolean>(() =>
 );
 // Pod-log one-shot result. `errorReason` carries OAP's verbatim reason
 // (feature disabled / stale pod) so the pane shows a hint, not a blank.
-const podLines = ref<PodLogLine[]>([]);
+interface PodLog {
+  lines: PodLogLine[];
+  /** Older lines of the log that the pane does not hold. */
+  dropped: number;
+  /** Why OAP stopped before the end of the window. */
+  incomplete?: string;
+}
+const NO_POD_LOG: PodLog = { lines: [], dropped: 0 };
+const podLog = shallowRef<PodLog>(NO_POD_LOG);
 const podErrorReason = ref<string | null>(null);
 // The pods source bypasses the BFF explore resolver (it uses the
 // dedicated pod-log route), so its resolved-query echo is built UI-side.
@@ -342,14 +350,14 @@ async function runPodQuery(): Promise<void> {
   const request = beginPodLogRequest();
   if (!request) return;
   try {
-    const r = await bff.log.podLogs(request.layer, request.body);
+    const r = await bff.log.podLogs(request.layer, request.body, request.signal);
     if (!isPodLogRequestCurrent(request)) return;
     if (r.errorReason) {
       podErrorReason.value = r.errorReason;
     } else if (!r.reachable) {
       errorMsg.value = r.error ?? t('OAP unreachable');
     } else {
-      podLines.value = r.lines;
+      podLog.value = { lines: r.lines, dropped: r.dropped ?? 0, incomplete: r.incomplete };
     }
   } catch (e) {
     if (!isPodLogRequestCurrent(request)) return;
@@ -359,17 +367,28 @@ async function runPodQuery(): Promise<void> {
   }
 }
 
-// ── pods live-tail engine. The composable owns the setInterval + the
-// reentrancy-guarded tick (wrapping `runPodQuery`), tears down on unmount /
-// source-switch / re-target, and restarts on window / interval / filter
-// change. The Run button still works as a one-shot — `runQuery` reuses
-// `runPodQuery` (and pauses the tail first). ────────────────────────────
-const { tailing: podTailing, stopTail: stopPodTail, toggleTail: togglePodTail } = usePodLogTail({
+// ── pods live-tail engine. The composable follows the log, or polls
+// `runPodQuery` when OAP cannot stream it, tears down on unmount /
+// source-switch / re-target, and restarts on a window / filter change.
+// Refresh still works as a one-shot — `runQuery` reuses `runPodQuery`
+// (and pauses the tail first). ──────────────────────────────────────────
+const {
+  tailing: podTailing,
+  polling: podPolling,
+  ended: podEnded,
+  reading: podReading,
+  stopTail: stopPodTail,
+  toggleTail: togglePodTail,
+} = usePodLogTail({
   logSource,
   canRun,
+  target: podLogTarget,
+  publish: (lines, dropped) => {
+    podLog.value = { lines, dropped };
+  },
   intervalSeconds: podIntervalSeconds,
   retargetWatch: [pickInstanceId, podContainer, pickLayer, podServiceArg],
-  windowWatch: [podWindowSeconds, podIntervalSeconds],
+  windowWatch: [podWindowSeconds],
   filterWatch: [podIncludes, podExcludes],
   hasQueried,
   errorMsg,
@@ -379,9 +398,11 @@ const { tailing: podTailing, stopTail: stopPodTail, toggleTail: togglePodTail } 
 });
 
 function clearPodResult(): void {
-  if (logSource.value !== 'pods') return;
+  // A tail that restarts under the new condition has cleared the pane itself,
+  // and is already reading into it.
+  if (logSource.value !== 'pods' || podTailing.value) return;
   hasQueried.value = false;
-  podLines.value = [];
+  podLog.value = NO_POD_LOG;
   podErrorReason.value = null;
   errorMsg.value = null;
 }
@@ -389,8 +410,13 @@ function clearPodResult(): void {
 watch([podFetchLayer, podServiceArg, pickInstanceId, podContainer, podWindowSeconds], clearPodResult);
 watch([podIncludes, podExcludes], clearPodResult, { deep: true });
 
+/** The query whose answer the page still waits for. Another source has another
+ *  one, and an answer that comes late has no place on its page. */
+let queryGeneration = 0;
+
 async function runQuery(): Promise<void> {
   if (!canRun.value) return;
+  const generation = ++queryGeneration;
   running.value = true;
   hasQueried.value = true;
   errorMsg.value = null;
@@ -400,7 +426,7 @@ async function runQuery(): Promise<void> {
   // operators never read stale rows as the new state.
   logsResp.value = null;
   browserResp.value = null;
-  podLines.value = [];
+  podLog.value = NO_POD_LOG;
   rowsLayer.value = entityMode.value === 'pick' && pickServiceId.value ? pickLayer.value || null : null;
   if (logSource.value === 'pods') {
     // A manual Run is a one-shot — pause any live tail first so the two
@@ -409,7 +435,7 @@ async function runQuery(): Promise<void> {
     try {
       await runPodQuery();
     } finally {
-      running.value = false;
+      if (generation === queryGeneration) running.value = false;
     }
     return;
   }
@@ -423,6 +449,7 @@ async function runQuery(): Promise<void> {
   }
   try {
     const res = await bffClient.explore.query(req);
+    if (generation !== queryGeneration) return;
     if (res.kind === 'log' && res.logSource === 'raw') {
       logsResp.value = res.logs;
       resolved.value = res.resolved;
@@ -433,11 +460,12 @@ async function runQuery(): Promise<void> {
       if (!res.browser.reachable) errorMsg.value = res.browser.error ?? t('OAP unreachable');
     }
   } catch (e) {
+    if (generation !== queryGeneration) return;
     errorMsg.value = e instanceof Error ? e.message : String(e);
     logsResp.value = null;
     browserResp.value = null;
   } finally {
-    running.value = false;
+    if (generation === queryGeneration) running.value = false;
   }
 }
 
@@ -446,7 +474,7 @@ const browserRows = computed<BrowserErrorRow[]>(() =>
   hasQueried.value && logSource.value === 'browser' ? browserResp.value?.logs ?? [] : [],
 );
 const podRows = computed<PodLogLine[]>(() =>
-  hasQueried.value && logSource.value === 'pods' ? podLines.value : [],
+  hasQueried.value && logSource.value === 'pods' ? podLog.value.lines : [],
 );
 
 // ── detail — a Pop out (row click in that mode, or the expanded row's
@@ -547,11 +575,13 @@ watch(logSource, (next, prev) => {
   // Leaving (or re-entering) pods always kills the live tail — no orphan
   // loop polling a source the operator has navigated off.
   stopPodTail();
+  queryGeneration += 1;
+  running.value = false;
   hasQueried.value = false;
   errorMsg.value = null;
   logsResp.value = null;
   browserResp.value = null;
-  podLines.value = [];
+  podLog.value = NO_POD_LOG;
   podErrorReason.value = null;
   resolved.value = null;
   closeDetail();
@@ -729,11 +759,11 @@ watch(logSource, (next, prev) => {
               {{ showResolved ? '▾' : '▸' }} {{ t('Resolved query') }}
               <span class="dim">{{ resolved.source }}</span>
             </button>
-            <!-- Pods auto-tail trio: Interval + Pause/Start + manual Refresh.
-                 Start polls runPodQuery on the chosen interval (re-fetching the
-                 rolling Window); Pause stops it; Refresh fetches once now. -->
+            <!-- Pods tail: Start follows the log, Pause stops it, Refresh reads
+                 the window once. Interval belongs to polling, which is what an
+                 OAP that cannot stream the log gets. -->
             <template v-if="logSource === 'pods'">
-              <label class="iq-tail-int">
+              <label v-if="podPolling" class="iq-tail-int">
                 <span>{{ t('Interval') }}</span>
                 <select v-model.number="podIntervalSeconds" class="cf-input">
                   <option v-for="o in POD_INTERVAL_OPTS" :key="o.value" :value="o.value">{{ o.label }}</option>
@@ -882,8 +912,12 @@ watch(logSource, (next, prev) => {
     <ExplorePodLogList
       v-else-if="logSource === 'pods'"
       :rows="podRows"
+      :dropped="podLog.dropped"
+      :incomplete="podLog.incomplete ?? null"
       :has-queried="hasQueried"
-      :running="running"
+      :running="running || podReading"
+      :waiting="podTailing && !podPolling"
+      :ended="podEnded"
       :error-msg="errorMsg"
       :pod-error-reason="podErrorReason"
     />

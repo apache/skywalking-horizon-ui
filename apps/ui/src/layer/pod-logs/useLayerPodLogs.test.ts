@@ -18,16 +18,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
+import type { PodLogFollowEvent } from '@skywalking-horizon-ui/api-client';
 import type { PodContainersResponse, PodLogsResponse } from '@/api/scopes/log';
 
 const mocks = vi.hoisted(() => ({
   podContainers: vi.fn(),
   podLogs: vi.fn(),
+  followPodLogs: vi.fn(),
 }));
 
-vi.mock('@/api/client', () => ({
-  bff: { log: { podContainers: mocks.podContainers, podLogs: mocks.podLogs } },
-}));
+vi.mock('@/api/client', () => ({ bff: { log: mocks } }));
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (s: string) => s }) }));
 
 const { useLayerPodLogs } = await import('./useLayerPodLogs');
 
@@ -72,6 +73,8 @@ function mountPodLogs() {
 beforeEach(() => {
   mocks.podContainers.mockReset();
   mocks.podLogs.mockReset();
+  mocks.followPodLogs.mockReset();
+  mocks.followPodLogs.mockResolvedValue({ outcome: 'unavailable' });
 });
 
 afterEach(() => {
@@ -118,18 +121,24 @@ describe('useLayerPodLogs request ownership', () => {
     await flushPromises();
 
     api.startTail();
+    await flushPromises();
+    expect(api.polling.value).toBe(true);
     expect(mocks.podLogs).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(5_000);
     expect(mocks.podLogs).toHaveBeenCalledTimes(1);
 
     api.keywords.value = ['ERROR'];
-    await nextTick();
+    await flushPromises();
     expect(mocks.podLogs).toHaveBeenCalledTimes(2);
     expect(mocks.podLogs.mock.calls[1]?.[1]).toMatchObject({
       serviceInstanceId: 'pod-a',
       container: 'app',
       keywordsOfContent: ['ERROR'],
     });
+
+    // The one nobody waits for ends, and with it the read in OAP.
+    const signals = mocks.podLogs.mock.calls.map((call) => (call[2] as AbortSignal).aborted);
+    expect(signals).toEqual([true, false]);
 
     newPoll.resolve(logs('new-filter-result'));
     await flushPromises();
@@ -144,6 +153,123 @@ describe('useLayerPodLogs request ownership', () => {
     await nextTick();
     expect(api.lines.value).toEqual([]);
     expect(api.lastUpdatedAt.value).toBeNull();
+    wrapper.unmount();
+  });
+});
+
+describe('useLayerPodLogs polling', () => {
+  async function polled() {
+    vi.useFakeTimers();
+    mocks.podContainers.mockResolvedValue(containers(['app']));
+    const mounted = mountPodLogs();
+    mounted.instance.value = 'pod-a';
+    await vi.advanceTimersByTimeAsync(0);
+    mounted.api.startTail();
+    await vi.advanceTimersByTimeAsync(0);
+    return mounted;
+  }
+
+  it('says when a window broke off, until one does not', async () => {
+    mocks.podLogs.mockResolvedValueOnce({ ...logs('one'), incomplete: 'Kubernetes went away' }).mockResolvedValue(logs('two'));
+    const { api, wrapper } = await polled();
+    expect(api.lines.value).toHaveLength(1);
+    expect(api.incomplete.value).toBe('Kubernetes went away');
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(api.incomplete.value).toBeNull();
+    wrapper.unmount();
+  });
+
+  it('does not go on beside a stream that is being opened', async () => {
+    mocks.podLogs.mockResolvedValue(logs('one'));
+    const { api, wrapper } = await polled();
+    expect(mocks.podLogs).toHaveBeenCalledTimes(1);
+    let open!: (answer: unknown) => void;
+    mocks.followPodLogs.mockReturnValueOnce(new Promise((ok) => { open = ok; }));
+    api.windowSeconds.value = 300;
+    await nextTick();
+    api.intervalSeconds.value = 10;
+    await nextTick();
+    open({ outcome: 'open', events: (async function* () {
+      yield { type: 'open', silenceMs: 60_000 };
+      await new Promise(() => {});
+    })() });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(api.polling.value).toBe(false);
+    expect(mocks.podLogs).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+});
+
+describe('useLayerPodLogs following a stream', () => {
+  /** Answers the follow with these events and leaves the stream open. */
+  function streams(...events: PodLogFollowEvent[]): void {
+    mocks.followPodLogs.mockImplementation(() => Promise.resolve({
+      outcome: 'open',
+      events: (async function* () {
+        yield { type: 'open', silenceMs: 30_000 };
+        yield* events;
+        await new Promise(() => {});
+      })(),
+    }));
+  }
+
+  async function started(...events: PodLogFollowEvent[]) {
+    vi.useFakeTimers();
+    streams(...events);
+    mocks.podContainers.mockResolvedValue(containers(['app', 'sidecar']));
+    const mounted = mountPodLogs();
+    mounted.instance.value = 'pod-a';
+    await vi.advanceTimersByTimeAsync(0);
+    mounted.api.startTail();
+    await vi.advanceTimersByTimeAsync(500);
+    return mounted;
+  }
+
+  it('shows the lines and never polls', async () => {
+    const { api, wrapper } = await started({ type: 'lines', lines: [{ content: 'hello', timestamp: 1 }] });
+    expect(api.lines.value.map((l) => l.content)).toEqual(['hello']);
+    expect(api.polling.value).toBe(false);
+    expect(api.reading.value).toBe(false);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(mocks.podLogs).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('clears the pane and follows the other container when it is picked', async () => {
+    const { api, wrapper } = await started({ type: 'lines', lines: [{ content: 'hello', timestamp: 1 }] });
+    streams();
+    api.selectedContainer.value = 'sidecar';
+    await vi.advanceTimersByTimeAsync(0);
+    expect(api.lines.value).toEqual([]);
+    expect(api.tailing.value).toBe(true);
+    expect(mocks.followPodLogs.mock.lastCall?.[1]).toMatchObject({ container: 'sidecar' });
+    wrapper.unmount();
+  });
+
+  it('ends the stream when the container is unpicked', async () => {
+    const { api, wrapper } = await started({ type: 'lines', lines: [{ content: 'hello', timestamp: 1 }] });
+    const signal = mocks.followPodLogs.mock.lastCall?.[2] as AbortSignal;
+    api.selectedContainer.value = null;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(signal.aborted).toBe(true);
+    expect(api.tailing.value).toBe(false);
+    expect(api.lines.value).toEqual([]);
+    wrapper.unmount();
+  });
+
+  it('says that the container stopped, and forgets it at the next Start', async () => {
+    const { api, wrapper } = await started(
+      { type: 'lines', lines: [{ content: 'bye', timestamp: 1 }] },
+      { type: 'end', reason: 'SOURCE_ENDED' },
+    );
+    expect(api.ended.value).toBe(true);
+    expect(api.tailing.value).toBe(false);
+    expect(api.errorReason.value).toBeNull();
+    expect(api.lines.value).toHaveLength(1);
+    streams();
+    api.startTail();
+    expect(api.ended.value).toBe(false);
+    expect(api.lines.value).toEqual([]);
     wrapper.unmount();
   });
 });

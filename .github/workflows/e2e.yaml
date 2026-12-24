@@ -178,12 +178,14 @@
 #             tests: the MESH layer — service list, mesh topology, and the
 #             mesh_dp instance dashboard, which is the first bundled template
 #             in the suite to declare `card` widgets — plus the Zipkin trace
-#             page, which the MESH template sources its traces from. The
+#             page, which the MESH template sources its traces from, and the
+#             Pod Logs tab, following a bookinfo container as it writes. The
 #             profiling pages are covered only as far as MOUNTING: no process
 #             is asserted and no task is run, so the profiling components
 #             stay untested for now
 #             components: LayerWidgetTile's card branch,
 #             LayerZipkinTracesView, ZipkinTraceDetailCard, TraceListPanel,
+#             LayerPodLogsView,
 #             LayerEBPFProfilingView / LayerNetworkProfilingView — mount only
 #
 # ── RUNNING `istio` WITHOUT PROFILING ────────────────────────────────────

@@ -104,6 +104,8 @@ async function build(fetch: FetchLike = unknownToOap): Promise<{ as: (role: keyo
   const ok = async () => ({ ok: true });
   app.get('/api/layer/:key/instances', ok);
   app.post('/api/layer/:key/logs', ok);
+  app.post('/api/layer/:key/pod-logs', ok);
+  app.post('/api/layer/:key/pod-logs/follow', ok);
   app.get('/api/layer/:key/instance-topology', ok);
   app.post('/api/layer/:key/evaluation-records', ok);
   app.get('/api/layer/:key/topology', ok);
@@ -244,6 +246,16 @@ describe('a group-limited grant reads its own services only', () => {
     const riskInstance = `${RISK.id}_aW5zdA==`;
     const res = await call(pay, 'POST', '/api/layer/general/logs', { serviceId: PAY.id, serviceInstanceId: riskInstance });
     expect(res.status).toBe(403);
+  });
+
+  it.each(['pod-logs', 'pod-logs/follow'])('reads %s of its own Pods only', async (route) => {
+    const { as } = await build();
+    const url = `/api/layer/general/${route}`;
+    const pod = (serviceId: string) => ({ serviceInstanceId: `${serviceId}_${Buffer.from('pod-0').toString('base64')}`, container: 'app' });
+    expect((await call(as('payments'), 'POST', url, pod(PAY.id))).status).toBe(200);
+    expect((await call(as('payments'), 'POST', url, pod(RISK.id))).status).toBe(403);
+    expect((await call(as('payments'), 'POST', url, { container: 'app' })).status).toBe(403);
+    expect((await call(as('bdb'), 'POST', url, pod(BDB.id))).status).toBe(403);
   });
 
   it('must name a service where OAP would read every one', async () => {

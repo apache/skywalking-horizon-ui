@@ -62,7 +62,11 @@
 # `genai` case opens both from its traces.
 # Must also be at or after 198c0398ba (#14390), which streams a trace query over
 # HTTP: the `trace-stream` spec reads the trace lists through it.
-SW_OAP_COMMIT=198c0398ba8e40d20112fd9ef161549cc76eb087
+# Must also be at or after c464ea7787 (#14392), which streams a Pod log and
+# follows it: the `pod-logs` spec tails a container through it.
+# Must also be at or after 8cf2749e31 (#14401), which streams the OTLP trace
+# list: the `otlp-trace-stream` spec of the `genai` case reads it.
+SW_OAP_COMMIT=8cf2749e31ac6bd980ee6d695d7a6b13942559b7
 
 # The AI Sessionizer, which builds a conversation and pushes it to OAP. Only
 # the `ai-agent` case runs it, and only once: a conversation is a chain of

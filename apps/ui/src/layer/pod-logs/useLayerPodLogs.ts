@@ -19,17 +19,19 @@
  * Live-tail engine for on-demand Kubernetes pod logs.
  *
  * The page is INSTANCE-pinned: the operator picks a pod, then a
- * container, then taps Start. Each poll fetches the trailing
- * `windowSeconds` of the container's logs and replaces the buffer; the
- * poll repeats every `intervalSeconds` until the operator pauses. This
- * is a true tail — there is no stored history to page through, the logs
- * are streamed live from the K8s API through OAP and never persisted.
+ * container, then taps Start. Horizon then follows the container's log
+ * (`usePodLogFollow`): the trailing `windowSeconds` first, and every line
+ * after it as it is written. An OAP that cannot stream the log is polled
+ * instead: each poll fetches the window again and replaces the buffer,
+ * every `intervalSeconds` until the operator pauses. Either way this is a
+ * true tail — there is no stored history to page through, the logs come
+ * live from the K8s API through OAP and are never persisted.
  *
- * Why not vue-query: this is an imperative timer loop, not a
- * declarative cache. The composable owns its own interval and tears it
- * down on unmount + whenever the pinned inputs (instance / container)
- * change, so a stale loop never keeps hitting OAP after the operator
- * navigates away or re-targets.
+ * Why not vue-query: this is an imperative stream or timer loop, not a
+ * declarative cache. The composable owns it and tears it down on unmount
+ * + whenever the pinned inputs (instance / container) change, so a stale
+ * loop never keeps hitting OAP after the operator navigates away or
+ * re-targets.
  *
  * The "no pod can be found" gotcha: a stale instance id (a terminated
  * pod) makes OAP return `errorReason` instead of containers/logs. We
@@ -37,9 +39,10 @@
  * live pod rather than showing a silent empty pane.
  */
 
-import { onUnmounted, readonly, ref, watch, type Ref } from 'vue';
+import { computed, onUnmounted, readonly, ref, shallowReadonly, shallowRef, watch, type Ref } from 'vue';
 import { bff } from '@/api/client';
-import type { PodLogLine } from '@/api/scopes/log';
+import type { PodLogLine, PodLogsRequest } from '@/api/scopes/log';
+import { usePodLogFollow } from './usePodLogFollow';
 
 /** Tail look-back window per poll (seconds). */
 export const WINDOW_OPTS = [
@@ -66,8 +69,16 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
   const keywords = ref<string[]>([]);
   const excludes = ref<string[]>([]);
 
-  const lines = ref<PodLogLine[]>([]);
+  const lines = shallowRef<PodLogLine[]>([]);
+  /** Older lines the pane no longer holds. */
+  const dropped = ref(0);
+  /** The container stopped while it was followed. */
+  const ended = ref(false);
+  /** OAP does not stream this log, so the tail polls. Known after a Start. */
+  const polling = ref(false);
   const errorReason = ref<string | null>(null);
+  /** Why OAP stopped before the end of the window it was read for. */
+  const incomplete = ref<string | null>(null);
   const loadingContainers = ref(false);
   const fetching = ref(false);
   const tailing = ref(false);
@@ -76,7 +87,27 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
   let timer: ReturnType<typeof setInterval> | null = null;
   let containerRequestGeneration = 0;
   let logRequestGeneration = 0;
+  /** Ends the read in flight, and the one it started in OAP. */
+  let cancelLogRequest: AbortController | null = null;
   const logRequestsInFlight = new Set<number>();
+
+  const follow = usePodLogFollow({
+    publish: (held, letGo) => {
+      lines.value = held;
+      dropped.value = letGo;
+      incomplete.value = null;
+      lastUpdatedAt.value = held.length > 0 ? Date.now() : null;
+    },
+    opened: () => {
+      polling.value = false;
+    },
+    unavailable: startPolling,
+    stopped: (why) => {
+      tailing.value = false;
+      ended.value = why.kind === 'ended';
+      if (why.kind !== 'ended') errorReason.value = why.reason;
+    },
+  });
 
   interface LogRequestSnapshot {
     layer: string;
@@ -104,6 +135,9 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
 
   function clearLogResult(): void {
     lines.value = [];
+    dropped.value = 0;
+    incomplete.value = null;
+    ended.value = false;
     errorReason.value = null;
     lastUpdatedAt.value = null;
   }
@@ -115,6 +149,8 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
 
   function invalidateLogRequest(): void {
     logRequestGeneration += 1;
+    cancelLogRequest?.abort();
+    cancelLogRequest = null;
     fetching.value = false;
   }
 
@@ -124,6 +160,7 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
     // awaiting OAP. Orphan it so Pause / re-target can never publish that
     // reply into the current pane.
     invalidateLogRequest();
+    follow.stop();
     if (timer !== null) {
       clearInterval(timer);
       timer = null;
@@ -137,9 +174,7 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
     invalidateContainerRequest();
     containers.value = [];
     selectedContainer.value = null;
-    lines.value = [];
-    errorReason.value = null;
-    lastUpdatedAt.value = null;
+    clearLogResult();
   }
 
   async function loadContainers(): Promise<void> {
@@ -179,6 +214,16 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
     }
   }
 
+  function logConditions(id: string, container: string): PodLogsRequest {
+    return {
+      serviceInstanceId: id,
+      container,
+      windowSeconds: windowSeconds.value,
+      keywordsOfContent: keywords.value.length ? [...keywords.value] : undefined,
+      excludingKeywordsOfContent: excludes.value.length ? [...excludes.value] : undefined,
+    };
+  }
+
   async function fetchOnce(): Promise<void> {
     const id = instanceId.value;
     const container = selectedContainer.value;
@@ -190,23 +235,20 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
     // can start immediately while the now-orphaned transport winds down.
     if (logRequestsInFlight.has(generation)) return;
     logRequestsInFlight.add(generation);
+    const body = logConditions(id, container);
+    const cancel = new AbortController();
+    cancelLogRequest = cancel;
     const request: LogRequestSnapshot = {
       layer,
       instanceId: id,
       container,
       windowSeconds: windowSeconds.value,
-      keywords: keywords.value.length ? [...keywords.value] : undefined,
-      excludes: excludes.value.length ? [...excludes.value] : undefined,
+      keywords: body.keywordsOfContent,
+      excludes: body.excludingKeywordsOfContent,
     };
     fetching.value = true;
     try {
-      const r = await bff.log.podLogs(layer, {
-        serviceInstanceId: id,
-        container,
-        windowSeconds: request.windowSeconds,
-        keywordsOfContent: request.keywords,
-        excludingKeywordsOfContent: request.excludes,
-      });
+      const r = await bff.log.podLogs(layer, body, cancel.signal);
       if (!isCurrentLogRequest(generation, request)) return;
       if (r.errorReason) {
         // A pod that vanished mid-tail (rollout / scale-down) — stop the
@@ -222,6 +264,8 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
       }
       errorReason.value = null;
       lines.value = r.lines;
+      dropped.value = r.dropped ?? 0;
+      incomplete.value = r.incomplete ?? null;
       lastUpdatedAt.value = Date.now();
     } catch (err) {
       if (!isCurrentLogRequest(generation, request)) return;
@@ -233,17 +277,30 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
     }
   }
 
+  /** Follows the log, or polls it when OAP turns out not to stream it. Every
+   *  Start asks again: what OAP can do changes when it is upgraded, and it
+   *  refuses a stream when it already serves too many. */
   function startTail(): void {
-    if (!selectedContainer.value) return;
+    // First, because a restart under a cleared container ends the tail.
     stopTail();
+    const id = instanceId.value;
+    if (!id || !selectedContainer.value) return;
+    clearLogResult();
     tailing.value = true;
+    follow.start(layerKey.value, logConditions(id, selectedContainer.value));
+  }
+
+  function startPolling(): void {
+    polling.value = true;
+    if (timer !== null) clearInterval(timer);
     void fetchOnce();
     timer = setInterval(() => void fetchOnce(), intervalSeconds.value * 1000);
   }
 
   function toggleTail(): void {
-    if (tailing.value) stopTail();
-    else startTail();
+    if (!tailing.value) return startTail();
+    follow.pause();
+    stopTail();
   }
 
   // Re-fetch containers whenever the pinned pod changes; tear down any
@@ -257,8 +314,8 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
     { immediate: true },
   );
 
-  // Changing container / window / interval / filters while tailing
-  // restarts the loop so OAP re-runs the query with the new condition;
+  // Changing container / window / filters while tailing restarts the tail
+  // so OAP re-runs the query with the new condition;
   // while paused it just clears the now-stale buffer for the next Start.
   watch([selectedContainer, windowSeconds], () => {
     invalidateLogRequest();
@@ -267,7 +324,8 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
   });
   watch(intervalSeconds, () => {
     invalidateLogRequest();
-    if (tailing.value) startTail();
+    // `polling` still holds the last Start's answer while the next one is asked.
+    if (timer !== null) startPolling();
   });
   watch([keywords, excludes], () => {
     invalidateLogRequest();
@@ -280,6 +338,9 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
     invalidateContainerRequest();
   });
 
+  /** Nothing to show yet, because the answer is not here. */
+  const reading = computed(() => lines.value.length === 0 && (follow.reading.value || fetching.value));
+
   return {
     containers: readonly(containers),
     selectedContainer,
@@ -287,8 +348,13 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
     intervalSeconds,
     keywords,
     excludes,
-    lines: readonly(lines),
+    lines: shallowReadonly(lines),
+    dropped: readonly(dropped),
+    ended: readonly(ended),
+    polling: readonly(polling),
+    reading,
     errorReason: readonly(errorReason),
+    incomplete: readonly(incomplete),
     loadingContainers: readonly(loadingContainers),
     fetching: readonly(fetching),
     tailing: readonly(tailing),

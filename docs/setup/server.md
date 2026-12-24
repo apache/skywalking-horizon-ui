@@ -69,4 +69,10 @@ Getting one half without the other shows up as a blank page in both directions:
 
 - **Proxy strips it, but the build is the default root one** — the page loads, then asks for its assets and API at `/…`, which is outside the `/horizon/` location and never reaches Horizon.
 
-If you front the assistant's chat stream through the same proxy, also see the buffering note in [AI Assistant](../operate/ai-assistant.md).
+### Behind a buffering proxy
+
+Two pages read a response while Horizon is still writing it: the [AI Assistant](../operate/ai-assistant.md) and a followed [Pod log](../operate/logs.md#followed-or-polled). A proxy that collects a response before passing it on holds their lines back. Horizon asks for no buffering with the header `X-Accel-Buffering: no`, which nginx obeys by default; other proxies may need their own setting.
+
+A followed Pod log stays open for about a minute at a time, and Horizon writes to it at least every 10 seconds unless OAP is configured otherwise, so an idle timeout of a minute at the proxy is enough.
+
+Each followed log holds one connection for as long as its page is visible. A browser opens about six connections to one address over HTTP/1.1, so serve Horizon over HTTP/2 at the TLS terminator if operators keep several tails side by side.

@@ -63,17 +63,19 @@ Results render as a dense error list: time, category (color-keyed), page, app ve
 
 ## Kubernetes Pod logs — live tails without entering a layer
 
-The pods source is the cross-layer twin of the per-layer Pod Logs tab: it tails one pod's container output straight from the cluster through OAP. Nothing is persisted — each poll pulls the trailing window and discards it — so the pod must be currently running.
+The pods source is the cross-layer twin of the per-layer Pod Logs tab: it tails one pod's container output straight from the cluster through OAP. Nothing is persisted, so the pod must be currently running.
 
 Unlike the other two sources, the target here is **required**: a specific pod and container.
 
 1. Pick a **Layer** and a **Service** (with exactly one Kubernetes-aware layer in your menu, the layer is pre-selected) — or switch the service field to **Type** and enter the service name directly, no layer needed.
 2. Pick the **Pod** — the service instance. A single-pod service is auto-selected.
 3. Pick the **Container** — the pod's containers are listed and the first is auto-selected.
-4. Choose the trailing **Window** (Last 30s to Last 30m) and the poll **Interval** (2s–30s).
+4. Choose the trailing **Window** (Last 30s to Last 30m).
 5. Press **Start** to tail live, **Pause** to stop, or **Refresh** for a one-shot fetch (which also pauses a running tail).
 
-**Include** / **Exclude** chip fields narrow the lines: type a full-line regular expression (for example `.*error.*`) and press **Enter** to add it; the **×** removes a chip. Includes keep matching lines, excludes drop them, and changing them mid-tail re-runs with the new filters. Re-targeting the pod, container, or service stops the tail so a stale loop never bleeds across pods.
+Against SkyWalking 11.2 or later every new line arrives as the container writes it. When OAP cannot do that, the window is read again on an **Interval** (2s–30s), which appears beside the buttons only then — see [Followed or polled](logs.md#followed-or-polled).
+
+**Include** / **Exclude** chip fields narrow the lines: type a full-line regular expression (for example `.*error.*`) and press **Enter** to add it; the **×** removes a chip. Includes keep matching lines, excludes drop them, and changing them mid-tail restarts it with the new filters. Re-targeting the pod, container, or service stops the tail so a stale loop never bleeds across pods.
 
 On-demand pod logs are disabled by default on OAP; when the feature is off or the pod no longer exists, the reason appears in a banner — see the pod-logs troubleshooting on the [Logs](logs.md) page, which applies here unchanged.
 

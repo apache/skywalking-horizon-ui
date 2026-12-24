@@ -43,12 +43,17 @@ import type { useLayers } from '@/shell/useLayers';
 
 type AvailableLayers = ReturnType<typeof useLayers>['availableLayers'];
 
-export interface PodLogRequestSnapshot {
-  generation: number;
+/** One container's log under the current conditions, as the routes take it. */
+export interface PodLogTarget {
   layer: string;
+  body: PodLogsRequest;
+}
+
+export interface PodLogRequestSnapshot extends PodLogTarget {
+  generation: number;
   serviceArg: string;
   intervalSeconds: number;
-  body: PodLogsRequest;
+  signal: AbortSignal;
 }
 
 export interface PodLogSourceDeps {
@@ -93,6 +98,7 @@ export function usePodLogSource(deps: PodLogSourceDeps) {
   let containersRequestGeneration = 0;
   let podLogRequestGeneration = 0;
   let activePodLogRequestGeneration: number | null = null;
+  let cancelPodLogRequest: AbortController | null = null;
 
   function invalidatePodInstancesRequest(): void {
     podInstancesRequestGeneration += 1;
@@ -104,11 +110,13 @@ export function usePodLogSource(deps: PodLogSourceDeps) {
     containersLoading.value = false;
   }
 
-  /** Orphan an outstanding log fetch. The transport may still resolve, but
-   *  its generation can no longer publish into the current pod pane. */
+  /** End an outstanding log fetch, and the read in OAP with it. Its generation
+   *  can no longer publish into the current pod pane. */
   function invalidatePodLogRequest(): void {
     podLogRequestGeneration += 1;
     activePodLogRequestGeneration = null;
+    cancelPodLogRequest?.abort();
+    cancelPodLogRequest = null;
   }
 
   function currentPodServiceKey(): string {
@@ -172,22 +180,15 @@ export function usePodLogSource(deps: PodLogSourceDeps) {
     podEntityMode.value === 'pick' ? pickLayer.value : (podLayers.value[0]?.key ?? ''),
   );
 
-  /** Capture every input for one pod-log request and serialize polling for
-   *  that exact input generation. A re-target creates a new generation, so
-   *  it can run immediately while an orphaned old request winds down. */
-  function beginPodLogRequest(): PodLogRequestSnapshot | null {
+  /** What to read under the conditions as they are now, or null while no
+   *  container is picked. */
+  function podLogTarget(): PodLogTarget | null {
     const layer = podFetchLayer.value;
     const serviceInstanceId = pickInstanceId.value;
     const container = podContainer.value;
     if (logSource.value !== 'pods' || !layer || !serviceInstanceId || !container) return null;
-    const generation = podLogRequestGeneration;
-    if (activePodLogRequestGeneration === generation) return null;
-    activePodLogRequestGeneration = generation;
     return {
-      generation,
       layer,
-      serviceArg: podServiceArg.value,
-      intervalSeconds: podIntervalSeconds.value,
       body: {
         serviceInstanceId,
         container,
@@ -195,6 +196,25 @@ export function usePodLogSource(deps: PodLogSourceDeps) {
         ...(podIncludes.value.length > 0 ? { keywordsOfContent: [...podIncludes.value] } : {}),
         ...(podExcludes.value.length > 0 ? { excludingKeywordsOfContent: [...podExcludes.value] } : {}),
       },
+    };
+  }
+
+  /** Capture every input for one pod-log request and serialize polling for
+   *  that exact input generation. A re-target creates a new generation, so
+   *  it can run immediately while an orphaned old request winds down. */
+  function beginPodLogRequest(): PodLogRequestSnapshot | null {
+    const target = podLogTarget();
+    if (!target) return null;
+    const generation = podLogRequestGeneration;
+    if (activePodLogRequestGeneration === generation) return null;
+    activePodLogRequestGeneration = generation;
+    cancelPodLogRequest = new AbortController();
+    return {
+      ...target,
+      generation,
+      serviceArg: podServiceArg.value,
+      intervalSeconds: podIntervalSeconds.value,
+      signal: cancelPodLogRequest.signal,
     };
   }
 
@@ -425,6 +445,7 @@ export function usePodLogSource(deps: PodLogSourceDeps) {
     podContainerOptions,
     podInstanceOptions,
     podInstanceSel,
+    podLogTarget,
     beginPodLogRequest,
     isPodLogRequestCurrent,
     finishPodLogRequest,
