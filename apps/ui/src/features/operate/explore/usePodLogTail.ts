@@ -105,9 +105,9 @@ export function usePodLogTail(deps: PodLogTailDeps) {
     }
   }
   function startTail(): void {
+    stopTail();
     const target = deps.logSource.value === 'pods' && deps.canRun.value ? deps.target() : null;
     if (!target) return;
-    stopTail();
     tailing.value = true;
     deps.hasQueried.value = true;
     deps.errorMsg.value = null;
@@ -125,6 +125,12 @@ export function usePodLogTail(deps: PodLogTailDeps) {
   function toggleTail(): void {
     if (tailing.value) stopTail();
     else startTail();
+  }
+  function onConditionChange(): void {
+    if (tailing.value) startTail();
+    // The pane is cleared for the new condition, and the note about the log it
+    // held goes with it.
+    else ended.value = false;
   }
 
   // One poll tick: a reentrancy-guarded `runOnce` so overlapping ticks
@@ -154,12 +160,8 @@ export function usePodLogTail(deps: PodLogTailDeps) {
   // condition (mirrors the per-layer Pod Logs tab); paused, they just take
   // effect on the next Start.
   watch(deps.retargetWatch, stopTail);
-  watch(deps.windowWatch, () => {
-    if (tailing.value) startTail();
-  });
-  watch(deps.filterWatch, () => {
-    if (tailing.value) startTail();
-  }, { deep: true });
+  watch(deps.windowWatch, onConditionChange);
+  watch(deps.filterWatch, onConditionChange, { deep: true });
   watch(deps.intervalSeconds, () => {
     if (tailing.value && polling.value) startPolling();
   });

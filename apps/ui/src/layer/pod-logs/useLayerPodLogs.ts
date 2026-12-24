@@ -270,9 +270,10 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
    *  Start asks again: what OAP can do changes when it is upgraded, and it
    *  refuses a stream when it already serves too many. */
   function startTail(): void {
+    // First, because a restart under a cleared container ends the tail.
+    stopTail();
     const id = instanceId.value;
     if (!id || !selectedContainer.value) return;
-    stopTail();
     clearLogResult();
     tailing.value = true;
     follow.start(layerKey.value, logRequest(id, selectedContainer.value));

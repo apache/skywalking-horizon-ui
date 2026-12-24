@@ -72,6 +72,25 @@ function mountTail(runOnce: () => Promise<void> = vi.fn(async () => {})) {
 }
 
 describe('usePodLogTail when OAP streams the log', () => {
+  it('says that the container stopped until the conditions change', async () => {
+    mocks.followPodLogs.mockReset().mockResolvedValue({
+      outcome: 'open',
+      events: (async function* () {
+        yield { type: 'open' as const, silenceMs: 30_000 };
+        yield { type: 'end' as const, reason: 'SOURCE_ENDED' as const };
+      })(),
+    } satisfies PodLogFollow);
+    const { tail, wrapper, windowSeconds } = mountTail();
+    tail.startTail();
+    await flushPromises();
+    expect(tail.ended.value).toBe(true);
+    windowSeconds.value = 300;
+    await flushPromises();
+    expect(tail.ended.value).toBe(false);
+    expect(tail.tailing.value).toBe(false);
+    wrapper.unmount();
+  });
+
   it('follows it without polling, and starts over under a new window', async () => {
     const signals: AbortSignal[] = [];
     mocks.followPodLogs.mockReset().mockImplementation((_l: string, _b: unknown, signal: AbortSignal): Promise<PodLogFollow> => {

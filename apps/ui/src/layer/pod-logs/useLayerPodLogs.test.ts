@@ -199,6 +199,17 @@ describe('useLayerPodLogs following a stream', () => {
     wrapper.unmount();
   });
 
+  it('ends the stream when the container is unpicked', async () => {
+    const { api, wrapper } = await started({ type: 'lines', lines: [{ content: 'hello', timestamp: 1 }] });
+    const signal = mocks.followPodLogs.mock.lastCall?.[2] as AbortSignal;
+    api.selectedContainer.value = null;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(signal.aborted).toBe(true);
+    expect(api.tailing.value).toBe(false);
+    expect(api.lines.value).toEqual([]);
+    wrapper.unmount();
+  });
+
   it('says that the container stopped, and forgets it at the next Start', async () => {
     const { api, wrapper } = await started(
       { type: 'lines', lines: [{ content: 'bye', timestamp: 1 }] },

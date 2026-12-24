@@ -50,7 +50,7 @@ const SILENCE_GRACE_MS = 10_000;
  *  tabs. A tab nobody looks at gives its one back. */
 const HIDDEN_GRACE_MS = 30_000;
 
-/** OAP goes back this far at most. After a longer break the log has a hole,
+/** The BFF goes back this far at most. After a longer break the log has a hole,
  *  so it is read afresh instead of continued. */
 const MAX_WINDOW_SECONDS = 30 * 60;
 

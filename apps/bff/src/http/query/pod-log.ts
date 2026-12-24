@@ -60,6 +60,8 @@ export interface PodLogRouteDeps extends AuthDeps {
  *  the UI picker's smallest sensible "recent" slice. */
 const DEFAULT_WINDOW_SEC = 60;
 const MAX_WINDOW_SEC = 30 * 60; // cap at 30m — same ceiling as booster-ui
+/** How long a response may take to end once Horizon is closing. */
+const CLOSING_GRACE_MS = 1_000;
 
 const QUERY_CONTAINERS = /* GraphQL */ `
   query ListContainers($condition: OndemandContainergQueryCondition) {
@@ -292,10 +294,15 @@ export function registerPodLogRoutes(app: FastifyInstance, deps: PodLogRouteDeps
   );
 
   // Streams that are open now. Fastify waits for every response before it
-  // closes, and these would hold a restart for as long as OAP follows.
-  const following = new Set<AbortController>();
+  // closes, and these would hold a restart for as long as OAP follows. One
+  // whose browser no longer reads cannot end by itself: what was written to it
+  // is still waiting.
+  const following = new Map<AbortController, FastifyReply['raw']>();
   app.addHook('preClose', async () => {
-    for (const stream of following) stream.abort();
+    for (const [stream, response] of following) {
+      stream.abort();
+      setTimeout(() => response.destroy(), CLOSING_GRACE_MS).unref();
+    }
   });
 
   app.post(
@@ -311,9 +318,14 @@ export function registerPodLogRoutes(app: FastifyInstance, deps: PodLogRouteDeps
       const body = parsed.data;
 
       const closing = new AbortController();
-      following.add(closing);
-      reply.raw.once('close', () => following.delete(closing));
-      const stopped = AbortSignal.any([clientGone(reply), closing.signal]);
+      const gone = clientGone(reply);
+      // A client that is gone already has closed its response, and nothing
+      // would take this one off the list again.
+      if (!gone.aborted) {
+        following.set(closing, reply.raw);
+        reply.raw.once('close', () => following.delete(closing));
+      }
+      const stopped = AbortSignal.any([gone, closing.signal]);
 
       const offset = await getServerOffsetMinutes(deps.config, deps.fetch);
       const now = Date.now();

@@ -21,6 +21,7 @@
  * the stream in OAP, and a stream that is open does not hold up a restart.
  */
 
+import { connect } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
 import cookie from '@fastify/cookie';
@@ -41,6 +42,7 @@ class FakeOap {
   body: { condition: Record<string, unknown> & { duration: { start: string; end: string } }; follow: boolean } | null = null;
   closed = false;
   answer: (() => Response) | null = null;
+  graphqlLogs: unknown = null;
   private controller!: ReadableStreamDefaultController<Uint8Array>;
 
   send(text: string): void {
@@ -52,6 +54,7 @@ class FakeOap {
 
   readonly fetch: FetchLike = async (url, init) => {
     if (!String(url).endsWith('/query/stream/pod-logs')) {
+      if (String(init?.body).includes('ondemandPodLogs')) return Response.json({ data: { logs: this.graphqlLogs } });
       return new Response(JSON.stringify({ data: { getTimeInfo: { timezone: '+0000', currentTimestamp: Date.now() } } }), {
         headers: { 'content-type': 'application/json' },
       });
@@ -188,6 +191,65 @@ describe('following a Pod log', () => {
     expect(await events.next()).toBeNull();
     await closing;
     expect(oap.closed).toBe(true);
+  });
+});
+
+describe('a page that no longer reads', () => {
+  it('does not hold up a restart either', async () => {
+    const socket = connect(Number(new URL(base).port), '127.0.0.1');
+    const body = JSON.stringify(POD);
+    socket.on('error', () => undefined);
+    socket.write(
+      `POST /api/layer/k8s_service/pod-logs/follow HTTP/1.1\r\nhost: x\r\ncookie: horizon_sid=${sid}\r\n`
+      + `content-type: application/json\r\ncontent-length: ${body.length}\r\n\r\n${body}`,
+    );
+    await new Promise((ok) => socket.once('data', ok));
+    socket.pause();
+    // More than the sockets between the two hold.
+    for (let i = 0; i < 32; i += 1) oap.send(log(i, 'x'.repeat(1_000_000)));
+    await new Promise((ok) => setTimeout(ok, 200));
+    const closed = await Promise.race([
+      app.close().then(() => true),
+      new Promise<boolean>((ok) => setTimeout(() => ok(false), 3_500)),
+    ]);
+    socket.destroy();
+    expect(closed).toBe(true);
+    expect(oap.closed).toBe(true);
+  });
+});
+
+describe('reading one window', () => {
+  const readWindow = async (): Promise<Record<string, unknown>> =>
+    (await (await fetch(`${base}/api/layer/k8s_service/pod-logs`, {
+      method: 'POST',
+      headers: { cookie: `horizon_sid=${sid}`, 'content-type': 'application/json' },
+      body: JSON.stringify(POD),
+    })).json()) as Record<string, unknown>;
+  const answers = (text: string) => (): Response =>
+    new Response(HEADER + text, { headers: { 'content-type': 'application/x-ndjson' } });
+
+  it('keeps the newest lines, and counts the older ones', async () => {
+    const all = Array.from({ length: 10_003 }, (_, i) => log(i, `line ${i}`)).join('');
+    oap.answer = answers(all + line({ trailer: { rows: 10_003, completion: 'EXHAUSTED' } }));
+    const read = await readWindow();
+    expect(oap.body!.follow).toBe(false);
+    expect(read).toMatchObject({ dropped: 3, errorReason: null, reachable: true });
+    const lines = read.lines as Array<{ content: string; timestamp: number }>;
+    expect(lines).toHaveLength(10_000);
+    expect(lines[0]).toEqual({ content: 'line 3', timestamp: 3 });
+  });
+
+  it("gives OAP's reason when there is no such container", async () => {
+    oap.answer = () => new Response(JSON.stringify({ status: 404, detail: 'no such container' }), {
+      status: 404, headers: { 'content-type': 'application/problem+json' },
+    });
+    expect(await readWindow()).toMatchObject({ lines: [], errorReason: 'no such container', reachable: true });
+  });
+
+  it('is read over GraphQL when OAP does not stream, whose times are in seconds', async () => {
+    oap.answer = () => new Response('', { status: 404 });
+    oap.graphqlLogs = { errorReason: null, logs: [{ content: 'hello', timestamp: 7 }] };
+    expect(await readWindow()).toMatchObject({ lines: [{ content: 'hello', timestamp: 7_000 }], errorReason: null });
   });
 });
 
