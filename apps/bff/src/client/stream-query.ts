@@ -116,15 +116,16 @@ async function readProblem(res: Response): Promise<Problem | null> {
  *
  * `absent` is remembered: the storage cannot stream (501), OAP has no such
  * route (its own 404 is plain text), or a proxy in front of OAP lets only
- * `/graphql` through. `busy` holds for this request alone: OAP serves as many
- * streams as it is allowed to, or something between here and OAP failed.
+ * `/graphql` through. `notNow` holds for this request alone: OAP serves as many
+ * streams as it is allowed to, or something between here and OAP failed or
+ * refused this request, for its size say.
  */
-function verdictOf(source: StreamSource, status: number, problem: Problem | null): 'absent' | 'busy' | 'answer' {
+function verdictOf(source: StreamSource, status: number, problem: Problem | null): 'absent' | 'notNow' | 'answer' {
   if (status === 501) return 'absent';
-  if (status === 429) return 'busy';
+  if (status === 429) return 'notNow';
   // For Pod logs a 404 problem is an answer: no such Pod, or no such container.
   if (problem) return source === 'traces' && status === 404 ? 'absent' : 'answer';
-  return status >= 500 ? 'busy' : 'absent';
+  return status === 403 || status === 404 || status === 405 ? 'absent' : 'notNow';
 }
 
 /** Settles with `work`, or fails and aborts `controller` once `ms` have passed. */

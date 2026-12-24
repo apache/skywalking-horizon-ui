@@ -126,10 +126,15 @@ describe('a storage that streams traces', () => {
     expect(oap.asked).toEqual(['stream']);
   });
 
-  it('puts a trace back together when two storage stages each hold a part', async () => {
-    const parts = [trace('t1', callee()), trace('t2', span({ traceId: 't2', segmentId: 's9' })), trace('t1', span())];
+  it('joins the two parts of a trace for its row, and leaves its spans to a read by id', async () => {
+    const parts = [trace('t1', callee({ isError: true })), trace('t2', span({ traceId: 't2', segmentId: 's9' })), trace('t1', span())];
     const native = await list(fakeOap(streamOf(header(true), ...parts, trailer('EXHAUSTED'))));
-    expect(native.traces.map((t) => [t.key, t.spans?.length])).toEqual([['s1', 2], ['s9', 1]]);
+    expect(native.traces).toMatchObject([
+      { key: 's1', endpointNames: ['GET:/cart'], duration: 400, isError: true },
+      { key: 's9', spans: [{ traceId: 't2' }] },
+    ]);
+    // The row's attached events are not all here: OAP leaves out those of a span in the other part.
+    expect(native.traces[0]).not.toHaveProperty('spans');
   });
 
   it.each([
@@ -154,14 +159,14 @@ describe('a stream that fails', () => {
 
   it('is an error when nothing arrived', async () => {
     const native = await list(fakeOap(streamOf(header(), broken)));
-    expect(native).toMatchObject({ reachable: false, error: 'storage is gone', traces: [] });
+    expect(native).toMatchObject({ reachable: false, streamed: true, error: 'storage is gone', traces: [] });
   });
 
   it("shows OAP's reason for refusing the query, and does not ask GraphQL the same", async () => {
     const oap = fakeOap(() => new Response(JSON.stringify({ status: 400, detail: 'bad tag' }), {
       status: 400, headers: { 'content-type': 'application/problem+json' },
     }));
-    expect(await list(oap)).toMatchObject({ reachable: false, error: 'bad tag' });
+    expect(await list(oap)).toMatchObject({ reachable: false, streamed: true, error: 'bad tag' });
     expect(oap.asked).toEqual(['stream']);
   });
 });

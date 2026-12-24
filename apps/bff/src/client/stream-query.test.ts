@@ -223,6 +223,7 @@ describe('an answer that is not a stream', () => {
   it.each([
     ['429, OAP serves as many streams as it may', problem(429, 'too many')],
     ['502 from a proxy', plain(502)],
+    ['413 from a proxy, for a query it finds too long', plain(413)],
   ])('%s: GraphQL is used for this request only', async (_name, h) => {
     handler = h;
     expect((await open()).kind).toBe('unavailable');

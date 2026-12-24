@@ -66,7 +66,7 @@ import { overFetchSize, takeOverFetched } from '../../../../logic/paging/read-pa
 // client/graphqlPost — the load-bearing rule holds. They live in http/query only
 // because their trace core (detectTraceQueryApi / TraceListBody / fetchZipkinList)
 // is entangled there; a move to logic/oap would relocate that whole core.
-import { fetchNativeList, fetchNativeTraceSpans } from '../../../../http/query/trace.js';
+import { fetchNativeList, fetchNativeTraceSpans, wholeTraceRow } from '../../../../http/query/trace.js';
 import { fetchLogs } from '../../../../http/query/log.js';
 import { fetchBrowserErrors } from '../../../../http/query/browser-errors.js';
 import { getServerOffsetMinutes, fmtSecond } from '../../../../util/window.js';
@@ -979,7 +979,9 @@ export function visualizationTools(ctx: ToolContext): StructuredToolInterface[] 
           spans = await fetchNativeTraceSpans(ctx.opts, tid);
           spansByTrace.set(tid, spans);
         }
-        t.spans = spans;
+        // Without the spans, a v2 row was summed up from a part of the trace.
+        if (native.api === 'queryTraces' && spans.length > 0) Object.assign(t, wholeTraceRow(spans));
+        else t.spans = spans;
       }
       const replayData: TraceListResponse = { generatedAt: Date.now(), source: 'native', native };
       ctx.emitTraces({

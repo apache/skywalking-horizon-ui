@@ -291,7 +291,7 @@ function buildTraceCondition(
 }
 
 /** The list row of a whole trace, from its spans. */
-function wholeTraceRow(spans: NativeSpan[]): NativeTraceListRow {
+export function wholeTraceRow(spans: NativeSpan[]): NativeTraceListRow {
   // The spans are flat across all segments; every segment's entry span
   // has parentSpanId === -1, so match the global root by its empty refs —
   // else a downstream callee can win.
@@ -323,9 +323,10 @@ interface StreamedTraces {
  * Rows that arrived before a failure are kept and the reason is returned with
  * them. With no row there is nothing to keep, and the failure is thrown.
  *
- * Read over two lifecycle stages, a trace can be in two rows, and the second may
- * be beyond this page. Unless the page is the whole result, its rows therefore
- * come without spans, and a trace is read by its id when it is opened.
+ * Read over two lifecycle stages, a trace can be in two rows. Joined here, it
+ * still lacks the attached events of a span in the other row, and the second row
+ * may be beyond this page. A trace that is not surely whole comes without its
+ * spans, so it is read by its id when it is opened.
  */
 async function readStreamedTraces(
   opts: GraphqlOptions,
@@ -335,30 +336,31 @@ async function readStreamedTraces(
   const answer = await openOapStream<{ traceId: string; spans: NativeSpan[] }>(opts, 'traces', { condition });
   if (answer.kind === 'unavailable') return null;
   if (answer.kind === 'refused') throw new Error(answer.detail);
-  const spansOf: NativeSpan[][] = [];
-  const byTraceId = new Map<string, NativeSpan[]>();
+  const found = new Map<string, { spans: NativeSpan[]; isJoined: boolean }>();
   let completion: StreamCompletion | undefined;
   let incomplete: string | undefined;
   try {
     for await (const batch of answer.batches) {
       for (const row of batch.rows) {
-        const earlier = answer.header.idsMayRepeat ? byTraceId.get(row.traceId) : undefined;
+        const earlier = found.get(row.traceId);
         if (earlier) {
-          for (const span of row.spans) earlier.push(span);
-          continue;
-        }
-        spansOf.push(row.spans);
-        byTraceId.set(row.traceId, row.spans);
+          for (const span of row.spans) earlier.spans.push(span);
+          earlier.isJoined = true;
+        } else found.set(row.traceId, { spans: row.spans, isJoined: false });
       }
       completion = batch.completion;
     }
   } catch (err) {
-    if (spansOf.length === 0) throw err;
+    if (found.size === 0) throw err;
     incomplete = err instanceof Error ? err.message : String(err);
   }
-  const traces = spansOf.map(wholeTraceRow);
   const isWholeResult = paging.pageNum === 1 && completion === 'EXHAUSTED';
-  if (answer.header.idsMayRepeat && !isWholeResult) for (const t of traces) delete t.spans;
+  const mayGoOn = answer.header.idsMayRepeat && !isWholeResult;
+  const traces = [...found.values()].map(({ spans, isJoined }) => {
+    const row = wholeTraceRow(spans);
+    if (isJoined || mayGoOn) delete row.spans;
+    return row;
+  });
   return { traces, hasNext: completion === 'LIMIT_REACHED', ...(incomplete ? { incomplete } : {}) };
 }
 
@@ -400,9 +402,11 @@ export async function fetchNativeList(
     buildTraceCondition(body, serviceId, window, coldStage, p);
   // Whole traces unless OAP turns out to answer with segments.
   let api: TraceQueryApi = 'queryTraces';
+  let streamed = true;
   try {
-    const streamed = await readStreamedTraces(opts, condition(paging), paging);
-    if (streamed) return { source: 'native', api, streamed: true, ...streamed, reachable: true };
+    const read = await readStreamedTraces(opts, condition(paging), paging);
+    if (read) return { source: 'native', api, streamed, ...read, reachable: true };
+    streamed = false;
     api = await detectTraceQueryApi(opts);
     if (api === 'queryTraces') {
       const page = await readPage<{ spans: NativeSpan[] }>(opts, TRACES_PAGE, condition, paging);
@@ -431,6 +435,7 @@ export async function fetchNativeList(
     return {
       source: 'native',
       api,
+      ...(streamed ? { streamed } : {}),
       traces: [],
       hasNext: false,
       reachable: false,

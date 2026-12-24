@@ -418,6 +418,8 @@ describe('visualization render tools', () => {
 describe('show_traces', () => {
   const span = { traceId: 't1', segmentId: 's1', spanId: 0, parentSpanId: -1, refs: [], startTime: 1, endTime: 5, endpointName: '/a', isError: false };
 
+  const callee = { ...span, segmentId: 's2', refs: [{ traceId: 't1' }], startTime: 2, endTime: 4, endpointName: '/b', isError: true };
+
   /** Draws the traces of an OAP whose stream answers with `lines`. */
   async function draw(...lines: unknown[]) {
     forgetStreamAvailability();
@@ -428,7 +430,7 @@ describe('show_traces', () => {
         return new Response(lines.map((l) => `${JSON.stringify(l)}\n`).join(''), { headers: { 'content-type': 'application/x-ndjson' } });
       }
       readById((JSON.parse(String(init?.body)) as { variables: unknown }).variables);
-      return Response.json({ data: { trace: { spans: [span, { ...span, spanId: 1 }] } } });
+      return Response.json({ data: { trace: { spans: [span, callee] } } });
     };
     const { ctx } = mockCtx();
     Object.assign(ctx, {
@@ -438,7 +440,7 @@ describe('show_traces', () => {
       fetch: () => Promise.reject(new Error('no time info')),
     });
     const said = String(await byName(ctx).show_traces.invoke({ layer: 'GENERAL', service: 'agent::songs' }));
-    const [spec] = emitTraces.mock.calls[0] as [{ replayData: { native: { traces: Array<{ spans?: unknown[] }> } } }];
+    const [spec] = emitTraces.mock.calls[0] as [{ replayData: { native: { traces: Array<{ spans?: unknown[]; endpointNames: string[]; duration: number; isError: boolean }> } } }];
     return { said, readById, traces: spec.replayData.native.traces };
   }
 
@@ -450,11 +452,11 @@ describe('show_traces', () => {
     expect(cut.said).toContain('The list is incomplete: OAP stopped before the end (storage is gone).');
   });
 
-  it('reads a trace whose spans the list could not vouch for', async () => {
+  it('reads a trace that may lie in two storage stages, and sums up its row from all of it', async () => {
     const twoStages = { header: { idsMayRepeat: true } };
-    const drawn = await draw(twoStages, { trace: { traceId: 't1', spans: [span] } }, { trailer: { rows: 1, completion: 'LIMIT_REACHED' } });
+    const drawn = await draw(twoStages, { trace: { traceId: 't1', spans: [callee] } }, { trailer: { rows: 1, completion: 'LIMIT_REACHED' } });
     expect(drawn.readById).toHaveBeenCalledTimes(1);
-    expect(drawn.traces.map((t) => t.spans?.length)).toEqual([2]);
+    expect(drawn.traces).toMatchObject([{ endpointNames: ['/a'], duration: 4, isError: true, spans: [span, callee] }]);
     expect(drawn.said).not.toContain('incomplete');
   });
 });

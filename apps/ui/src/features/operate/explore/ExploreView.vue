@@ -883,6 +883,10 @@ useEscapeToClose(() => selectedTraceId.value !== null, closeDetail);
         </template>
       </div>
 
+      <div v-if="native?.incomplete" class="iq-err iq-incomplete">
+        {{ t('OAP stopped before the end, so traces may be missing.') }} {{ native.incomplete }}
+      </div>
+
       <div class="iq-result">
         <div v-if="!hasQueried" class="iq-empty">{{ t('Run a query — name a service or leave it blank.') }}</div>
         <div v-else-if="running && rows.length === 0" class="iq-empty">{{ t('Reading data…') }}</div>
@@ -896,9 +900,6 @@ useEscapeToClose(() => selectedTraceId.value !== null, closeDetail);
         </div>
 
         <article v-else-if="!selectedTraceId" class="iq-list-card sw-card">
-          <div v-if="native?.incomplete" class="iq-err iq-incomplete">
-            {{ t('OAP stopped before the end, so traces may be missing.') }} {{ native.incomplete }}
-          </div>
           <header class="iq-list-head">
             <h4>{{ isSegmentList ? t('Segments') : t('Traces') }}</h4>
             <span class="hint">{{ displayRows.length }}<template v-if="brushedKeys.length"> / {{ rows.length }}</template> {{ isSegmentList ? t('segments') : t('traces') }}</span>
@@ -1047,7 +1048,7 @@ useEscapeToClose(() => selectedTraceId.value !== null, closeDetail);
 .iq-empty, .iq-err { padding: 24px; text-align: center; color: var(--sw-fg-3); font-size: 12px; }
 .iq-empty.sm { padding: 14px; }
 .iq-err { color: var(--sw-err); }
-.iq-incomplete { padding: 8px 14px; text-align: left; border-bottom: 1px solid var(--sw-line); }
+.iq-incomplete { padding: 7px 12px; text-align: left; font-size: 11px; border: 1px solid var(--sw-line); border-radius: 6px; background: var(--sw-bg-2); }
 .iq-list-card { padding: 0; display: flex; flex-direction: column; min-height: 0; max-height: calc(100vh - 80px); overflow: hidden; }
 .iq-list-head { display: flex; align-items: baseline; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--sw-line); flex: 0 0 auto; }
 .iq-list-head h4 { margin: 0; font-size: 12px; font-weight: 600; color: var(--sw-fg-0); }

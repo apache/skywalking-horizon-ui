@@ -353,8 +353,8 @@ export interface TraceListRow {
 export interface NativeTraceListRow extends TraceListRow {
   segmentId: string;
   /** The whole trace, when the list brought it. Absent from a
-   *  `queryBasicTraces` row, and from a streamed one when another storage
-   *  stage may hold more of the trace: the SPA then fetches detail on demand
+   *  `queryBasicTraces` row, and from a streamed one when the trace may lie in
+   *  two storage stages: the SPA then fetches detail on demand
    *  via the trace-by-id endpoint. */
   spans?: NativeSpan[];
 }
@@ -368,8 +368,8 @@ export interface NativeTraceListResponse {
    *  whether list rows already carry spans (`queryTraces`) or need a
    *  follow-up `queryTrace` fetch (`queryBasicTraces`). */
   api: TraceQueryApi;
-  /** The traces came from OAP's streaming query API, which returns what
-   *  `queryTraces` returns. */
+  /** The list was asked of OAP's streaming query API, which returns what
+   *  `queryTraces` returns. Also set when that query failed. */
   streamed?: boolean;
   traces: NativeTraceListRow[];
   /** Why the page is not complete: OAP or its storage failed after the traces

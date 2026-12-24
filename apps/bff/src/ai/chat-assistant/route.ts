@@ -183,7 +183,7 @@ export function registerAiRoutes(app: FastifyInstance, deps: AiChatRouteDeps): v
       config: deps.config,
       fetch: deps.fetch,
       uiTemplateClient: deps.uiTemplateClient,
-      opts: buildOapOpts(cfg, deps.fetch),
+      opts: buildOapOpts(cfg, deps.fetch, ac.signal),
       window,
       range: { startMs, endMs, step },
       bulkSize: cfg.performance.bulk.dashboard.bulkSize,

@@ -293,6 +293,28 @@ describe('Trace inspect — opening a native trace reads it only when the list d
   });
 });
 
+describe('Trace inspect — a list OAP stopped before the end', () => {
+  it('says so over the list and over a trace opened from it', async () => {
+    const complete = nativeAnswer('queryTraces', [span('abc.1.2', '/in-the-list')]);
+    const bff = fakeBff((body) => {
+      const res = complete(body) as { native: Record<string, unknown> };
+      return { ...res, native: { ...res.native, incomplete: 'storage is gone' } };
+    });
+    vi.stubGlobal('fetch', bff.fetchSpy);
+    const w = await mountInspect();
+    await pick(w, 'Trace ID');
+    await nativeIdInput(w).setValue('abc.1.2');
+    await run(w);
+    const note = 'OAP stopped before the end, so traces may be missing. storage is gone';
+    expect(w.get('.iq-incomplete').text()).toBe(note);
+
+    await w.get('.tr-row-card').trigger('click');
+    await flushPromises();
+    expect(w.findComponent(TraceDetailCard).exists()).toBe(true);
+    expect(w.get('.iq-incomplete').text()).toBe(note);
+  });
+});
+
 describe('Trace inspect — a query nobody waits for', () => {
   it('is cancelled when the page is left', async () => {
     let signal: AbortSignal | null | undefined;
