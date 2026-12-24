@@ -87,6 +87,8 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
   let timer: ReturnType<typeof setInterval> | null = null;
   let containerRequestGeneration = 0;
   let logRequestGeneration = 0;
+  /** Ends the read in flight, and the one it started in OAP. */
+  let cancelLogRequest: AbortController | null = null;
   const logRequestsInFlight = new Set<number>();
 
   const follow = usePodLogFollow({
@@ -147,6 +149,8 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
 
   function invalidateLogRequest(): void {
     logRequestGeneration += 1;
+    cancelLogRequest?.abort();
+    cancelLogRequest = null;
     fetching.value = false;
   }
 
@@ -210,7 +214,7 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
     }
   }
 
-  function logRequest(id: string, container: string): PodLogsRequest {
+  function logConditions(id: string, container: string): PodLogsRequest {
     return {
       serviceInstanceId: id,
       container,
@@ -231,7 +235,9 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
     // can start immediately while the now-orphaned transport winds down.
     if (logRequestsInFlight.has(generation)) return;
     logRequestsInFlight.add(generation);
-    const body = logRequest(id, container);
+    const body = logConditions(id, container);
+    const cancel = new AbortController();
+    cancelLogRequest = cancel;
     const request: LogRequestSnapshot = {
       layer,
       instanceId: id,
@@ -242,7 +248,7 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
     };
     fetching.value = true;
     try {
-      const r = await bff.log.podLogs(layer, body);
+      const r = await bff.log.podLogs(layer, body, cancel.signal);
       if (!isCurrentLogRequest(generation, request)) return;
       if (r.errorReason) {
         // A pod that vanished mid-tail (rollout / scale-down) — stop the
@@ -281,7 +287,7 @@ export function useLayerPodLogs(layerKey: Ref<string>, instanceId: Ref<string | 
     if (!id || !selectedContainer.value) return;
     clearLogResult();
     tailing.value = true;
-    follow.start(layerKey.value, logRequest(id, selectedContainer.value));
+    follow.start(layerKey.value, logConditions(id, selectedContainer.value));
   }
 
   function startPolling(): void {

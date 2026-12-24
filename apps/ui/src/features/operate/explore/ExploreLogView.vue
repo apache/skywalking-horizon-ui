@@ -350,7 +350,7 @@ async function runPodQuery(): Promise<void> {
   const request = beginPodLogRequest();
   if (!request) return;
   try {
-    const r = await bff.log.podLogs(request.layer, request.body);
+    const r = await bff.log.podLogs(request.layer, request.body, request.signal);
     if (!isPodLogRequestCurrent(request)) return;
     if (r.errorReason) {
       podErrorReason.value = r.errorReason;

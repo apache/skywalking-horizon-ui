@@ -20,7 +20,6 @@ import type { PodLogLine } from '@/api/scopes/log';
 
 vi.mock('monaco-editor', () => ({
   Range: class { constructor(readonly fromLine: number, readonly fromCol: number, readonly toLine: number, readonly toCol: number) {} },
-  editor: { ScrollType: { Immediate: 1 } },
 }));
 const { createLogPane, lineChange } = await import('./podLogPane');
 
@@ -46,8 +45,8 @@ describe('lineChange', () => {
   });
 });
 
-/** A pane 100 lines high, one pixel a line, over a model that remembers how
- *  often its whole text was set. */
+/** A pane 100 rows high, one pixel a row, whose lines wrap after 1000
+ *  characters, over a model that remembers how often its whole text was set. */
 function fakePane() {
   let text = '';
   let scrollTop = 0;
@@ -64,14 +63,15 @@ function fakePane() {
       text = text.slice(0, offset(r.fromLine, r.fromCol)) + e!.text + text.slice(offset(r.toLine, r.toCol));
     },
   };
+  const heightOf = (lines: string[]): number => lines.reduce((n, r) => n + Math.max(1, Math.ceil(r.length / 1000)), 0);
   const editor = {
     getScrollTop: () => scrollTop,
-    setScrollTop: (y: number) => { scrollTop = y; },
-    getScrollHeight: () => rows().length,
+    setScrollTop: (y: number) => { scrollTop = Math.max(0, Math.min(y, heightOf(rows()) - 100)); },
+    getScrollHeight: () => heightOf(rows()),
     getLayoutInfo: () => ({ height: 100 }),
-    getTopForLineNumber: (l: number) => l - 1,
+    getTopForLineNumber: (l: number) => heightOf(rows().slice(0, l - 1)),
     getSelections: () => null,
-    revealLine: (l: number) => { scrollTop = Math.max(0, l - 100); },
+    revealLine: (l: number) => { scrollTop = Math.max(0, heightOf(rows().slice(0, l - 1)) + 1 - 100); },
   };
   return { state, show: createLogPane(editor as never, model as never) };
 }
@@ -89,6 +89,16 @@ describe('a log that is followed for hours', () => {
     expect(state.sets).toBeLessThan(10);
     expect(state.text()).toBe(held(log.length).map((l) => l.content).join('\n'));
     expect(state.scrollTop()).toBe(HELD - 100);
+  });
+
+  it('goes on showing the end after a line that wraps many times', () => {
+    const { state, show } = fakePane();
+    const long: PodLogLine = { timestamp: 1, content: 'x'.repeat(80_000) };
+    const lines = [...held(HELD), long];
+    show(lines);
+    expect(state.scrollTop()).toBe(HELD + 80 - 100);
+    show([...lines, { timestamp: 2, content: 'next' }]);
+    expect(state.scrollTop()).toBe(HELD + 81 - 100);
   });
 
   it('leaves the lines being read where they are', () => {

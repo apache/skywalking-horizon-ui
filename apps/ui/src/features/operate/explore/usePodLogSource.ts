@@ -53,6 +53,7 @@ export interface PodLogRequestSnapshot extends PodLogTarget {
   generation: number;
   serviceArg: string;
   intervalSeconds: number;
+  signal: AbortSignal;
 }
 
 export interface PodLogSourceDeps {
@@ -97,6 +98,7 @@ export function usePodLogSource(deps: PodLogSourceDeps) {
   let containersRequestGeneration = 0;
   let podLogRequestGeneration = 0;
   let activePodLogRequestGeneration: number | null = null;
+  let cancelPodLogRequest: AbortController | null = null;
 
   function invalidatePodInstancesRequest(): void {
     podInstancesRequestGeneration += 1;
@@ -108,11 +110,13 @@ export function usePodLogSource(deps: PodLogSourceDeps) {
     containersLoading.value = false;
   }
 
-  /** Orphan an outstanding log fetch. The transport may still resolve, but
-   *  its generation can no longer publish into the current pod pane. */
+  /** End an outstanding log fetch, and the read in OAP with it. Its generation
+   *  can no longer publish into the current pod pane. */
   function invalidatePodLogRequest(): void {
     podLogRequestGeneration += 1;
     activePodLogRequestGeneration = null;
+    cancelPodLogRequest?.abort();
+    cancelPodLogRequest = null;
   }
 
   function currentPodServiceKey(): string {
@@ -204,7 +208,14 @@ export function usePodLogSource(deps: PodLogSourceDeps) {
     const generation = podLogRequestGeneration;
     if (activePodLogRequestGeneration === generation) return null;
     activePodLogRequestGeneration = generation;
-    return { ...target, generation, serviceArg: podServiceArg.value, intervalSeconds: podIntervalSeconds.value };
+    cancelPodLogRequest = new AbortController();
+    return {
+      ...target,
+      generation,
+      serviceArg: podServiceArg.value,
+      intervalSeconds: podIntervalSeconds.value,
+      signal: cancelPodLogRequest.signal,
+    };
   }
 
   function isPodLogRequestCurrent(request: PodLogRequestSnapshot): boolean {

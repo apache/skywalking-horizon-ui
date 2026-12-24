@@ -222,7 +222,8 @@ describe('a stream that ends while the log goes on', () => {
   });
 
   it('leaves out what it let go of, when a second held more than the pane', async () => {
-    const at = Array.from({ length: MAX_LINES + 2 }, (_, i) => 5 + i / 100_000);
+    // Twelve lines a millisecond, so the oldest one held shares its own.
+    const at = Array.from({ length: MAX_LINES + 2 }, (_, i) => 5 + Math.floor(i / 12) / 1000);
     await following(...at);
     expect(shown.dropped).toBe(2);
     latest().push({ type: 'end', reason: 'TIME_LIMIT' });
@@ -279,6 +280,20 @@ describe('a stream that ends while the log goes on', () => {
     expect(streams).toHaveLength(1);
     await settle(2_000);
     expect(streams).toHaveLength(2);
+  });
+
+  it.each([
+    ['what was sent before arrives', { type: 'alive' } as PodLogFollowEvent],
+    ['the connection is gone', null],
+  ])('reads the window afresh after a long sleep with the page open, when %s', async (_name, first) => {
+    await following(1, 2);
+    vi.setSystemTime(Date.now() + 40 * 60_000);
+    latest().push(first);
+    await settle();
+    expect(streams).toHaveLength(2);
+    expect(latest().body).toEqual(REQUEST);
+    expect(shown.lines).toEqual([]);
+    expect(stops).toEqual([]);
   });
 
   it('gives up on a stream that breaks at once, and says why', async () => {

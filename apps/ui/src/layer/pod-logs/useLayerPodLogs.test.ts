@@ -136,6 +136,10 @@ describe('useLayerPodLogs request ownership', () => {
       keywordsOfContent: ['ERROR'],
     });
 
+    // The one nobody waits for ends, and with it the read in OAP.
+    const signals = mocks.podLogs.mock.calls.map((call) => (call[2] as AbortSignal).aborted);
+    expect(signals).toEqual([true, false]);
+
     newPoll.resolve(logs('new-filter-result'));
     await flushPromises();
     expect(api.lines.value.map((line) => line.content)).toEqual(['new-filter-result']);

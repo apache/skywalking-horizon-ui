@@ -72,7 +72,7 @@ export function createLogPane(
     shown = next;
     if (keep === 0) {
       setAll();
-      if (next.length > 0) toEnd(editor, model);
+      if (next.length > 0) toEnd(editor);
       return;
     }
     const following = editor.getScrollTop() + editor.getLayoutInfo().height >= editor.getScrollHeight() - AT_END_PX;
@@ -102,10 +102,11 @@ export function createLogPane(
       if (selections) editor.setSelections(selections);
       editor.setScrollTop(at);
     }
-    if (following) toEnd(editor, model);
+    if (following) toEnd(editor);
   };
 }
 
-function toEnd(editor: monaco.editor.IStandaloneCodeEditor, model: monaco.editor.ITextModel): void {
-  editor.revealLine(model.getLineCount(), monaco.editor.ScrollType.Immediate);
+function toEnd(editor: monaco.editor.IStandaloneCodeEditor): void {
+  // Not `revealLine`: of a line that wraps it shows the first row only.
+  editor.setScrollTop(editor.getScrollHeight());
 }

@@ -106,11 +106,13 @@ export class LogApi {
   }
 
   /** One container's logs over a rolling SECOND window. */
-  podLogs(layerKey: string, body: PodLogsRequest): Promise<PodLogsResponse> {
+  podLogs(layerKey: string, body: PodLogsRequest, signal?: AbortSignal): Promise<PodLogsResponse> {
     return this.bff.request<PodLogsResponse>(
       'POST',
       `/api/layer/${encodeURIComponent(layerKey)}/pod-logs`,
       body,
+      undefined,
+      signal,
     );
   }
 

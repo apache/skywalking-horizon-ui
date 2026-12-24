@@ -52,7 +52,9 @@ class FakeOap {
     this.controller.close();
   }
 
+  asked = 0;
   readonly fetch: FetchLike = async (url, init) => {
+    this.asked += 1;
     if (!String(url).endsWith('/query/stream/pod-logs')) {
       if (String(init?.body).includes('ondemandPodLogs')) return Response.json({ data: { logs: this.graphqlLogs } });
       return new Response(JSON.stringify({ data: { getTimeInfo: { timezone: '+0000', currentTimestamp: Date.now() } } }), {
@@ -180,22 +182,20 @@ describe('following a Pod log', () => {
     await expect.poll(() => oap.closed).toBe(true);
   });
 
-  it('ends after a minute, so that who may read is checked again', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
+  it('ends after a minute of silence too, so that who may read is checked again', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const events = eventsOf(await follow());
     await events.next();
-    vi.setSystemTime(Date.now() + 50_000);
     oap.send(log(1_000, 'before'));
     expect(await events.next()).toMatchObject({ type: 'lines' });
-    vi.setSystemTime(Date.now() + 11_000);
-    // The line that arrives at the limit is still handed over.
-    oap.send(log(2_000, 'at the limit'));
-    expect(await events.next()).toMatchObject({ type: 'lines', lines: [{ content: 'at the limit' }] });
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(oap.closed).toBe(false);
+    await vi.advanceTimersByTimeAsync(1_000);
     expect(await events.next()).toEqual({ type: 'end', reason: 'TIME_LIMIT' });
     expect(await events.next()).toBeNull();
-    await expect.poll(() => oap.closed).toBe(true);
+    expect(oap.closed).toBe(true);
     sessions.destroy(sid);
-    expect((await follow({ sinceMs: 2_000 })).status).toBe(401);
+    expect((await follow({ sinceMs: 1_000 })).status).toBe(401);
   });
 
   it('does not hold up a restart, and ends without an `end` the page could trust', async () => {
@@ -218,6 +218,8 @@ describe('a page that asks while Horizon closes', () => {
     await new Promise((ok) => setTimeout(ok, 50));
     checked();
     expect(await (await asking).json()).toMatchObject({ outcome: 'unreachable' });
+    // Refused before it asks OAP for anything.
+    expect(oap.asked).toBe(0);
     await closing;
   });
 });

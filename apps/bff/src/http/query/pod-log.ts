@@ -184,28 +184,38 @@ async function readStreamedWindow(
 type OpenPodLog = Extract<StreamAnswer<OapPodLogLine>, { kind: 'open' }>;
 
 /** OAP's stream in the terms the page reads: one `lines` event for whatever
- *  arrived together, so a burst costs the browser one update. */
-async function* followEvents(stream: OpenPodLog, stopped: AbortSignal): AsyncGenerator<string, void> {
+ *  arrived together, so a burst costs the browser one update.
+ *
+ *  `renewal` ends the read in OAP. It has a timer of its own, because a quiet
+ *  container may send nothing for longer than `RENEW_MS`. */
+async function* followEvents(
+  stream: OpenPodLog,
+  stopped: AbortSignal,
+  renewal: AbortController,
+): AsyncGenerator<string, void> {
   const write = (event: PodLogFollowEvent): string => `${JSON.stringify(event)}\n`;
-  const renewAt = Date.now() + RENEW_MS;
-  yield write({ type: 'open', silenceMs: stream.silenceMs });
+  const timer = setTimeout(() => renewal.abort(), RENEW_MS);
   try {
+    yield write({ type: 'open', silenceMs: stream.silenceMs });
     for await (const { rows, completion } of stream.batches) {
       if (rows.length > 0) {
         yield write({ type: 'lines', lines: rows.map(lineOf) });
       }
       if (completion) {
         yield write({ type: 'end', reason: completion === 'TIME_LIMIT' ? completion : 'SOURCE_ENDED' });
-      } else if (Date.now() >= renewAt) {
-        yield write({ type: 'end', reason: 'TIME_LIMIT' });
-        return;
       } else if (rows.length === 0) {
         yield write({ type: 'alive' });
       }
     }
   } catch (err) {
     if (stopped.aborted) return;
-    yield write({ type: 'error', message: err instanceof Error ? err.message : String(err) });
+    yield write(
+      renewal.signal.aborted
+        ? { type: 'end', reason: 'TIME_LIMIT' }
+        : { type: 'error', message: err instanceof Error ? err.message : String(err) },
+    );
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -358,6 +368,8 @@ export function registerPodLogRoutes(app: FastifyInstance, deps: PodLogRouteDeps
       // Its access checks were still running when the others were ended.
       if (closed) closing.abort();
       const stopped = AbortSignal.any([gone, closing.signal]);
+      const refuse = (r: PodLogFollowRefusal): FastifyReply => reply.send(r);
+      if (stopped.aborted) return refuse({ outcome: 'unreachable', error: 'Horizon is restarting' });
 
       const offset = await getServerOffsetMinutes(deps.config, deps.fetch);
       const now = Date.now();
@@ -366,11 +378,11 @@ export function registerPodLogRoutes(app: FastifyInstance, deps: PodLogRouteDeps
       // that is after its start, which a node whose clock is ahead is not.
       const condition = conditionOf(body, startMs, Math.max(now, startMs + 1000), offset);
 
-      const refuse = (r: PodLogFollowRefusal): FastifyReply => reply.send(r);
+      const renewal = new AbortController();
       let answer: StreamAnswer<OapPodLogLine>;
       try {
         answer = await openOapStream<OapPodLogLine>(
-          buildOapOpts(deps.config.current, deps.fetch, stopped),
+          buildOapOpts(deps.config.current, deps.fetch, AbortSignal.any([stopped, renewal.signal])),
           'pod-logs',
           { condition, follow: true },
         );
@@ -383,7 +395,7 @@ export function registerPodLogRoutes(app: FastifyInstance, deps: PodLogRouteDeps
         .type('application/x-ndjson')
         // A proxy that buffers would hold the lines back until there are many.
         .header('x-accel-buffering', 'no')
-        .send(Readable.from(whileRead(followEvents(answer, stopped), reply.raw), { objectMode: false }));
+        .send(Readable.from(whileRead(followEvents(answer, stopped, renewal), reply.raw), { objectMode: false }));
     },
   );
 }

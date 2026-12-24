@@ -88,7 +88,9 @@ export function usePodLogFollow(handlers: PodLogFollowHandlers) {
   let flushTimer: ReturnType<typeof setTimeout> | undefined;
   let silenceTimer: ReturnType<typeof setTimeout> | undefined;
   let hiddenTimer: ReturnType<typeof setTimeout> | undefined;
-  let suspendedAt: number | null = null;
+  let suspended = false;
+  /** When the log was last known to be read up to now. */
+  let aliveAt = 0;
   /** Lines held that a stream which goes on sends again, and how many of each:
    *  a container may write the same line twice in a millisecond. */
   let repeats = new Map<string, number>();
@@ -110,6 +112,7 @@ export function usePodLogFollow(handlers: PodLogFollowHandlers) {
     arrived = [];
     dropped = 0;
     startedAt = Date.now();
+    aliveAt = startedAt;
     handlers.publish(lines, dropped);
   }
 
@@ -132,7 +135,7 @@ export function usePodLogFollow(handlers: PodLogFollowHandlers) {
     clearTimeout(flushTimer);
     clearTimeout(hiddenTimer);
     flushTimer = undefined;
-    suspendedAt = null;
+    suspended = false;
     target = null;
     reading.value = false;
   }
@@ -176,13 +179,18 @@ export function usePodLogFollow(handlers: PodLogFollowHandlers) {
       return true;
     }
     // The second held more lines than the pane does, and this one was let go.
-    return dropped > 0 && (line.timestamp ?? 0) < (lines[0]?.timestamp ?? 0);
+    // The oldest line held may share its millisecond with some of those.
+    return dropped > 0 && (line.timestamp ?? 0) <= (lines[0]?.timestamp ?? 0);
   }
 
   /** `renewing`: the stream reached its time limit, and nothing on screen is in
    *  doubt while the next one opens. */
   async function read(goingOn: boolean, renewing = false): Promise<void> {
     if (!target) return;
+    if (goingOn && tooLongAgo()) {
+      reset();
+      return read(false);
+    }
     const { layer, request } = target;
     flush();
     closeStream();
@@ -204,6 +212,10 @@ export function usePodLogFollow(handlers: PodLogFollowHandlers) {
       let silenceMs = 0;
       for await (const event of follow.events) {
         if (current !== mine) return;
+        // A computer that slept with the page open: what arrives now was sent
+        // before, and the stream behind it is long gone.
+        if (tooLongAgo()) return void read(true);
+        aliveAt = Date.now();
         clearTimeout(silenceTimer);
         if (event.type === 'open') {
           openedAt = Date.now();
@@ -233,11 +245,16 @@ export function usePodLogFollow(handlers: PodLogFollowHandlers) {
     return new Error(t('The connection closed before the log ended.'));
   }
 
+  /** Whether more of the log was missed than can be read again. */
+  function tooLongAgo(): boolean {
+    return Date.now() - aliveAt >= MAX_WINDOW_SECONDS * 1000;
+  }
+
   function suspend(): void {
     if (!target) return;
     flush();
     closeStream();
-    suspendedAt = Date.now();
+    suspended = true;
   }
 
   function onVisibility(): void {
@@ -246,11 +263,9 @@ export function usePodLogFollow(handlers: PodLogFollowHandlers) {
       if (target) hiddenTimer = setTimeout(suspend, HIDDEN_GRACE_MS);
       return;
     }
-    if (suspendedAt === null) return;
-    const hole = Date.now() - suspendedAt >= MAX_WINDOW_SECONDS * 1000;
-    suspendedAt = null;
-    if (hole) reset();
-    void read(!hole);
+    if (!suspended) return;
+    suspended = false;
+    void read(true);
   }
 
   document.addEventListener('visibilitychange', onVisibility);
