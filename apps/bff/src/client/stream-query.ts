@@ -54,6 +54,9 @@ export interface StreamHeader {
   /** The longest silence OAP keeps after the header before it sends a
    *  `progress` line. Absent from an OAP that does not say. */
   progressIntervalMs?: number;
+  /** The window OAP read, in milliseconds, its end exclusive. Absent for a
+   *  stream that follows. */
+  retrievedTimeRange?: { startTime: number; endTime: number };
 }
 
 /** What one read from the connection held. `rows` is empty for a sign of life. */
@@ -69,6 +72,8 @@ export type StreamAnswer<Row> =
       /** How long the stream may say nothing before it is taken for dead. */
       silenceMs: number;
       batches: AsyncGenerator<StreamBatch<Row>, void>;
+      /** Ends a stream whose batches are not read after all. */
+      close: () => void;
     }
   | { kind: 'unavailable' }
   | { kind: 'refused'; status: number; detail: string };
@@ -247,9 +252,10 @@ export async function openOapStream<Row>(
       ...(typeof opening.header?.progressIntervalMs === 'number'
         ? { progressIntervalMs: opening.header.progressIntervalMs }
         : {}),
+      ...(opening.header?.retrievedTimeRange ? { retrievedTimeRange: opening.header.retrievedTimeRange } : {}),
     };
     silenceMs = Math.max(MIN_SILENCE_MS, 3 * (header.progressIntervalMs ?? ASSUMED_PROGRESS_INTERVAL_MS));
-    return { kind: 'open', header, silenceMs, batches: batchesOf<Row>(source, rest, lines, controller, close) };
+    return { kind: 'open', header, silenceMs, batches: batchesOf<Row>(source, rest, lines, controller, close), close };
   };
 
   try {

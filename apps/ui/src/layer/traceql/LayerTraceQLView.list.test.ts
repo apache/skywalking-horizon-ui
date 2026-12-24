@@ -29,12 +29,12 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import type { TraceQLTraceListResponse } from '@skywalking-horizon-ui/api-client';
 
-const mocks = vi.hoisted(() => ({ search: vi.fn() }));
+const mocks = vi.hoisted(() => ({ search: vi.fn(), probeAnswers: true }));
 vi.mock('@/api/client', () => ({
   bffClient: {
     traceql: {
       search: mocks.search,
-      sources: async () => [{ ds: 'otlp', url: 'http://oap:3200/otlp', configured: true, reachable: true }],
+      sources: async () => [{ ds: 'otlp', url: 'http://oap:3200/otlp', configured: true, reachable: mocks.probeAnswers }],
       tags: async () => ({ scopes: [] }),
       tagValues: async () => ({ values: [] }),
       trace: async () => ({ ds: 'otlp', traceId: '', spans: [], reachable: true, notFound: true }),
@@ -58,7 +58,7 @@ async function listOf(answer: Partial<TraceQLTraceListResponse>): Promise<VueWra
   mocks.search.mockResolvedValue({ ds: 'otlp', traces: [TRACE], reachable: true, ...answer });
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/layer/:layerKey/traceql-otlp-trace', component: LayerTraceQLView, meta: { row: 'traceql-otlp-trace' } }],
+    routes: [{ path: '/layer/:layerKey/traceql-otlp-trace', component: LayerTraceQLView, meta: { layerRow: 'traceql-otlp-trace' } }],
   });
   await router.push('/layer/otlp_general/traceql-otlp-trace');
   wrapper = mount(LayerTraceQLView, {
@@ -77,11 +77,15 @@ async function listOf(answer: Partial<TraceQLTraceListResponse>): Promise<VueWra
 }
 
 beforeEach(() => setActivePinia(createPinia()));
-afterEach(() => wrapper.unmount());
+afterEach(() => {
+  wrapper.unmount();
+  mocks.probeAnswers = true;
+});
 
 describe('the list of a TraceQL query', () => {
   it('names the stream it was read from', async () => {
     const list = await listOf({ streamed: true });
+    expect(mocks.search.mock.lastCall?.[0]).toBe('otlp');
     expect(list.get('.tql-api').text()).toBe('/query/stream/otlp-traces');
     expect(list.find('.tql-incomplete').exists()).toBe(false);
     expect(list.get('.tql-list-head').text()).not.toContain('capped');
@@ -107,6 +111,19 @@ describe('the list of a TraceQL query', () => {
     const list = await listOf({ streamed: true, incomplete: 'the storage is gone' });
     expect(list.get('.tql-incomplete').text()).toContain('the storage is gone');
     expect(list.findAll('.tr-row-card')).toHaveLength(1);
+  });
+
+  it('shows why a query was refused, also when the TraceQL API does not answer', async () => {
+    mocks.probeAnswers = false;
+    const list = await listOf({ traces: [], error: 'Unsupported kind: foo' });
+    expect(list.text()).toContain('Unsupported kind: foo');
+    expect(list.text()).not.toContain('TraceQL is configured but not answering');
+  });
+
+  it('says that the source is down when the query did not reach it either', async () => {
+    mocks.probeAnswers = false;
+    expect((await listOf({ traces: [], reachable: false, error: 'connect ECONNREFUSED' })).text())
+      .toContain('TraceQL is configured but not answering');
   });
 
   it('says none of it about a lookup by trace id', async () => {

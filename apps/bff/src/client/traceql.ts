@@ -51,7 +51,7 @@ import type {
 import { attributesReportError } from '@skywalking-horizon-ui/api-client';
 import { fmtSecond } from '../util/window.js';
 import type { GraphqlOptions } from './graphql.js';
-import { openOapStream, type StreamCompletion } from './stream-query.js';
+import { openOapStream, type StreamAnswer, type StreamCompletion } from './stream-query.js';
 import { wireFetch } from './wire-log.js';
 import type { HorizonConfig } from '../config/schema.js';
 
@@ -388,10 +388,14 @@ export interface StreamedOtlpTraces {
 }
 
 /**
- * The OTLP trace list from OAP's streaming query API, or null when this OAP or
- * its storage does not stream it. The rows are those of `/otlp/api/search`, and
- * their `serviceStats` count every span OAP would find with `status="error"`,
- * so they need no second search for the failed ones.
+ * The OTLP trace list from OAP's streaming query API, or null when the search
+ * has to be asked. The rows are those of `/otlp/api/search`, and their
+ * `serviceStats` count every span OAP would find with `status="error"`, so they
+ * need no second search for the failed ones.
+ *
+ * Read over two storage stages, a trace can be in two rows, and the second may
+ * be beyond the limit. Its row then tells about the first part only, a failure
+ * included: like every row without one, it is settled by reading the trace.
  *
  * Rows that arrived before a failure are kept, and the reason is returned with
  * them. With no row there is nothing to keep, and the failure is thrown.
@@ -402,20 +406,34 @@ export async function streamOtlpTraces(
   offsetMinutes: number,
 ): Promise<StreamedOtlpTraces | null> {
   const q = query.q?.trim();
-  const answer = await openOapStream<WireStreamedTrace>(opts, 'otlp-traces', {
-    condition: {
-      ...(q ? { query: q } : {}),
-      queryDuration: {
-        start: fmtSecond(query.startMs, offsetMinutes),
-        end: fmtSecond(query.endMs, offsetMinutes),
-        step: 'SECOND',
+  let answer: StreamAnswer<WireStreamedTrace>;
+  try {
+    answer = await openOapStream<WireStreamedTrace>(opts, 'otlp-traces', {
+      condition: {
+        ...(q ? { query: q } : {}),
+        queryDuration: {
+          start: fmtSecond(query.startMs, offsetMinutes),
+          end: fmtSecond(query.endMs, offsetMinutes),
+          step: 'SECOND',
+        },
+        queryOrder: 'BY_START_TIME',
+        limit: query.limit,
       },
-      queryOrder: 'BY_START_TIME',
-      limit: query.limit,
-    },
-  });
+    });
+  } catch (err) {
+    // `fetch` found no connection. The search has another port.
+    if (err instanceof TypeError && !opts.signal?.aborted) return null;
+    throw err;
+  }
   if (answer.kind === 'unavailable') return null;
   if (answer.kind === 'refused') throw new TraceQLHttpError(answer.status, answer.detail, answer.detail);
+  // The offset is OAP's of today, and the window may be from before its clock
+  // was changed for the summer or the winter. The search takes UNIX seconds.
+  const read = answer.header.retrievedTimeRange;
+  if (read && (read.startTime !== toSeconds(query.startMs) * 1000 || read.endTime !== (toSeconds(query.endMs) + 1) * 1000)) {
+    answer.close();
+    return null;
+  }
   const found = new Map<string, WireStreamedTrace>();
   let completion: StreamCompletion | undefined;
   let incomplete: string | undefined;
@@ -443,9 +461,11 @@ export async function streamOtlpTraces(
 /** One trace from its two rows: read over two stages of BanyanDB, each row has
  *  the spans of one stage. */
 function joinedParts(a: WireStreamedTrace, b: WireStreamedTrace): WireStreamedTrace {
-  const [first, second] = num(a.startTimeUnixNano) <= num(b.startTimeUnixNano) ? [a, b] : [b, a];
+  const startOf = (t: WireStreamedTrace): bigint => BigInt(t.startTimeUnixNano ?? 0);
+  const [first, second] = startOf(a) <= startOf(b) ? [a, b] : [b, a];
   const named = second.rootFound && !first.rootFound ? second : first;
-  const secondStartsAtMs = (num(second.startTimeUnixNano) - num(first.startTimeUnixNano)) / 1e6;
+  // Whole milliseconds, cut off rather than rounded, as OAP counts a duration.
+  const secondStartsAtMs = Number((startOf(second) - startOf(first)) / 1_000_000n);
   const serviceStats: NonNullable<WireSearchTrace['serviceStats']> = { ...first.serviceStats };
   for (const [service, stat] of Object.entries(second.serviceStats ?? {})) {
     const known = serviceStats[service];
@@ -459,7 +479,7 @@ function joinedParts(a: WireStreamedTrace, b: WireStreamedTrace): WireStreamedTr
     rootFound: named.rootFound,
     rootServiceName: named.rootServiceName,
     rootTraceName: named.rootTraceName,
-    durationMs: Math.max(num(first.durationMs), Math.round(secondStartsAtMs + num(second.durationMs))),
+    durationMs: Math.max(num(first.durationMs), secondStartsAtMs + num(second.durationMs)),
     spanSets: [...(first.spanSets ?? []), ...(second.spanSets ?? [])],
     serviceStats,
   };

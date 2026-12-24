@@ -314,12 +314,14 @@ function withKnownStatus(rows: TraceListRow[]): TraceListRow[] {
  * Whether to SAY the source is down.
  *
  * The availability probe is cached for minutes and is only advisory: a query
- * that just succeeded is newer evidence than a probe that failed before the
- * source recovered, and must win. A failing query says so on its own.
+ * that was just answered is newer evidence than a probe that failed before the
+ * source recovered, and must win. So must one that was refused, whose reason is
+ * what the operator needs. And OAP can stream the OTLP list while its TraceQL
+ * API, which the probe asks, is off.
  */
 const sourceDown = computed(() => {
   if (!status.value || !status.value.configured) return false;
-  if (hasRun.value && search.reachable.value && !search.error.value) return false;
+  if (hasRun.value && search.reachable.value) return false;
   return !status.value.reachable;
 });
 const resultRows = computed(() =>

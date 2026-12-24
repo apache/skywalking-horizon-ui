@@ -80,7 +80,11 @@ function wireTrace({ id = ID, root = 'shop', rootFound = true, atMs = 0, duratio
 }
 
 const line = (event: unknown): string => `${JSON.stringify(event)}\n`;
-const header = (idsMayRepeat = false): string => line({ header: { source: 'otlp-traces', idsMayRepeat } });
+/** The window every search here asks for, as OAP reads it: up to the end of the
+ *  last second. */
+const ASKED = { startTime: T0 - 900_000, endTime: T0 + 1_000 };
+const header = (idsMayRepeat = false, retrievedTimeRange = ASKED): string =>
+  line({ header: { source: 'otlp-traces', idsMayRepeat, retrievedTimeRange } });
 const row = (t?: TraceFixture): string => line({ otlpTrace: wireTrace(t) });
 const trailer = (completion: string): string => line({ trailer: { rows: 1, completion } });
 const streamOf = (...lines: string[]) => (): Response =>
@@ -212,7 +216,8 @@ describe('an OAP that streams OTLP traces', () => {
   });
 
   it.each([['the callee', false], ['the caller', true]])('joins a trace that two storage stages hold, %s first', async (_name, callerFirst) => {
-    const caller = row({ root: 'shop', atMs: 0, durationMs: 50, spans: [{ service: 'shop', atMs: 0, durationMs: 50 }] });
+    // Each part lists its own spans that match, here those of `stock`.
+    const caller = row({ root: 'shop', durationMs: 50, spans: [{ service: 'stock', atMs: 20, durationMs: 10 }] });
     const callee = row({
       root: 'stock', rootFound: false, atMs: 40, durationMs: 60, errors: 1, spans: [{ service: 'stock', atMs: 40, durationMs: 60 }],
     });
@@ -220,8 +225,15 @@ describe('an OAP that streams OTLP traces', () => {
     const { traces } = await get(search({ q: '{resource.service.name="stock"}' }));
     expect(traces).toEqual([{
       traceId: ID, rootService: 'shop', rootName: 'GET /shop', startMs: T0, durationMs: 100, spanCount: 2,
-      services: ['shop', 'stock'], serviceEntry: { service: 'stock', offsetMs: 40, durationMs: 60, kind: '' }, isError: true,
+      services: ['stock'], serviceEntry: { service: 'stock', offsetMs: 20, durationMs: 10, kind: '' }, isError: true,
     }]);
+  });
+
+  it('counts the duration of a joined trace as OAP does, in whole milliseconds', async () => {
+    const late = wireTrace({ rootFound: false, atMs: 10, durationMs: 1 });
+    late.startTimeUnixNano = `${T0 + 10}750000`;
+    const get = await build(streamOf(header(true), row({ durationMs: 5 }), line({ otlpTrace: late }), trailer('EXHAUSTED')));
+    expect((await get(search())).traces).toMatchObject([{ durationMs: 11 }]);
   });
 
   it.each([[1, 0], [0, 1]])('keeps a failure of a service that is in both parts (%i and %i errors)', async (one, other) => {
@@ -264,6 +276,26 @@ describe('an OAP or a storage that does not', () => {
     await get(search());
     await get(search());
     expect(asked.filter((a) => a.startsWith('/query/stream'))).toHaveLength(2);
+  });
+
+  it('is asked with the search when the stream read another hour, and the stream ends', async () => {
+    // OAP's clock was one hour off today's when the window was.
+    let ended = false;
+    const hourOff = { startTime: ASKED.startTime + 3_600_000, endTime: ASKED.endTime + 3_600_000 };
+    const body = new ReadableStream<Uint8Array>({
+      start: (c) => c.enqueue(new TextEncoder().encode(header(false, hourOff) + row({ id: 'c'.repeat(32) }))),
+      cancel: () => { ended = true; },
+    });
+    const get = await build(() => new Response(body, { headers: { 'content-type': 'application/x-ndjson' } }), [{}]);
+    const list = await get(search());
+    expect(list.traces).toMatchObject([{ traceId: ID }]);
+    expect(list).not.toHaveProperty('streamed');
+    expect(ended).toBe(true);
+  });
+
+  it('is asked with the search when the query port does not answer, for that has another one', async () => {
+    const get = await build(() => { throw new TypeError('fetch failed'); }, [{ errors: 1 }]);
+    expect(await get(search())).toMatchObject({ reachable: true, traces: [{ traceId: ID }] });
   });
 
   it.each(['native', 'zipkin'])('does not concern the %s datasource', async (ds) => {
