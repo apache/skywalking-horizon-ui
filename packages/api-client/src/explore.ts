@@ -107,7 +107,7 @@ export interface ExploreRequest {
 export interface ExploreResolved {
   kind: ExploreKind;
   source: ExploreTraceSource | ExploreLogSource;
-  /** native: 'queryTraces' | 'queryBasicTraces'. */
+  /** native: 'query/stream/traces' | 'queryTraces' | 'queryBasicTraces'. */
   backend?: string;
   /** Resolved OAP id (native/raw/browser) or zipkin service name. */
   entityId?: string;

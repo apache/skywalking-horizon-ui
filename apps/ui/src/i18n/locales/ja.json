@@ -3813,5 +3813,6 @@
   "callers": "呼び出し元",
   "represents": "を表す",
   "A capture is running on {tabs}. Leaving the Live debugger stops reading it; it runs on in OAP until its retention ends, and Capture history can resume it. Leave?": "{tabs} でキャプチャが実行中です。ライブデバッガーを離れると読み取りが止まります。保持期間が終わるまで OAP で動き続け、キャプチャ履歴から再開できます。離れますか？",
-  "not registered: {why}": "未登録: {why}"
+  "not registered: {why}": "未登録: {why}",
+  "OAP stopped before the end, so traces may be missing.": "OAP が途中で停止したため、トレースが欠けている可能性があります。"
 }

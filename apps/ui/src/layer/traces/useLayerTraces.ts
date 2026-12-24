@@ -95,7 +95,7 @@ export function useLayerTraces(layerKey: Ref<string>, params: TraceListParams) {
       params.customStart,
       params.customEnd,
     ],
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       bffClient.trace.list(layerKey.value, {
         source: params.source.value,
         ...serviceRefFields(params.service.value),
@@ -120,7 +120,7 @@ export function useLayerTraces(layerKey: Ref<string>, params: TraceListParams) {
             ? { windowMinutes: params.windowMinutes.value }
             : {}),
         ...(previewCfg.value ? { previewConfig: previewCfg.value } : {}),
-      }),
+      }, signal),
     enabled: computed(
       () =>
         layerKey.value.length > 0 &&

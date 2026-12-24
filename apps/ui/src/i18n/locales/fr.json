@@ -3813,5 +3813,6 @@
   "callers": "appelants",
   "represents": "représente",
   "A capture is running on {tabs}. Leaving the Live debugger stops reading it; it runs on in OAP until its retention ends, and Capture history can resume it. Leave?": "Une capture est en cours sur {tabs}. Quitter le débogueur en direct cesse de la lire ; elle continue dans OAP jusqu’à la fin de sa rétention, et l’historique des captures peut la reprendre. Quitter ?",
-  "not registered: {why}": "non enregistré : {why}"
+  "not registered: {why}": "non enregistré : {why}",
+  "OAP stopped before the end, so traces may be missing.": "OAP s'est arrêté avant la fin, des traces peuvent donc manquer."
 }

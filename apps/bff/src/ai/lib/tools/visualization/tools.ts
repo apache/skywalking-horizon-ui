@@ -993,7 +993,8 @@ export function visualizationTools(ctx: ToolContext): StructuredToolInterface[] 
         replayData,
       });
       if (!native.reachable) return `Traces for ${service} are unavailable (${native.error ?? 'unreachable'}).`;
-      return `Captured ${native.traces.length} native trace(s) for ${service} (${native.api === 'queryBasicTraces' ? 'v1' : 'v2'}). The operator can browse the frozen list and open a span waterfall in the chat.`;
+      const missing = native.incomplete ? ` The list is incomplete: OAP stopped before the end (${native.incomplete}).` : '';
+      return `Captured ${native.traces.length} native trace(s) for ${service} (${native.api === 'queryBasicTraces' ? 'v1' : 'v2'}).${missing} The operator can browse the frozen list and open a span waterfall in the chat.`;
     },
     {
       name: 'show_traces',

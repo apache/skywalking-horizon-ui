@@ -42,6 +42,7 @@ import type {
 import type { AuthDeps } from '../../user/middleware.js';
 import { requireAuth } from '../../user/middleware.js';
 import { buildOapOpts } from '../../client/graphql.js';
+import { clientGone } from '../client-gone.js';
 import { overFetchSize, takeOverFetched } from '../../logic/paging/read-page.js';
 import { fmtSecond, getServerOffsetMinutes } from '../../util/window.js';
 import { buildEndpointId, buildInstanceId, buildServiceId } from '../../util/entityId.js';
@@ -209,7 +210,7 @@ export function registerExploreRoutes(app: FastifyInstance, deps: ExploreRouteDe
           // window" (OAP's TraceQueryCondition.serviceId is nullable).
           const ids = body.entity ? resolveNativeEntity(body.entity) : {};
           const native = await fetchNativeList(
-            opts,
+            { ...opts, signal: clientGone(reply) },
             { ...base, ...ids },
             !!req.coldStage,
             offset,
@@ -218,7 +219,7 @@ export function registerExploreRoutes(app: FastifyInstance, deps: ExploreRouteDe
           const resolved: ExploreResolved = {
             kind: 'trace',
             source: 'native',
-            backend: native.api,
+            backend: native.streamed ? 'query/stream/traces' : native.api,
             entityId: ids.serviceId,
             condition: {
               ...ids,

@@ -3813,5 +3813,6 @@
   "callers": "调用方",
   "represents": "代表",
   "A capture is running on {tabs}. Leaving the Live debugger stops reading it; it runs on in OAP until its retention ends, and Capture history can resume it. Leave?": "{tabs} 上有正在运行的采集。离开实时调试器后将停止读取；它会在 OAP 中继续运行直到保留期结束，可从采集历史中恢复。确定离开？",
-  "not registered: {why}": "未注册：{why}"
+  "not registered: {why}": "未注册：{why}",
+  "OAP stopped before the end, so traces may be missing.": "OAP 未返回完整结果便停止，可能缺少部分 trace。"
 }

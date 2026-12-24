@@ -574,6 +574,7 @@ function clearBrush(): void { brushedKeys.value = []; }
 // Zipkin always returns whole traces, so the banner is native-only.
 const isSegmentList = computed(() => !isZipkin.value && native.value?.api === 'queryBasicTraces');
 const traceApiLabel = computed(() => (native.value?.api === 'queryTraces' ? 'v2' : 'v1'));
+const traceApiName = computed(() => (native.value?.streamed ? '/query/stream/traces' : native.value?.api));
 const showApiBanner = computed(() => hasQueried.value && !isZipkin.value && !!native.value?.reachable);
 
 // ── detail (reuses the shared trace-detail card + GET /api/trace/:id) ─
@@ -868,7 +869,7 @@ useEscapeToClose(() => selectedTraceId.value !== null, closeDetail);
 
       <div v-if="showApiBanner" class="iq-api-banner">
         {{ t('This OAP serves traces via') }} <b>{{ t('Trace Query {label} API', { label: traceApiLabel }) }}</b>
-        (<code>{{ native?.api }}</code>).
+        (<code>{{ traceApiName }}</code>).
         <template v-if="isSegmentList">
           {{ t('Each row is a trace') }} <b>{{ t('segment') }}</b> — {{ t('click one to fetch its full trace.') }}
         </template>
@@ -890,6 +891,9 @@ useEscapeToClose(() => selectedTraceId.value !== null, closeDetail);
         </div>
 
         <article v-else-if="!selectedTraceId" class="iq-list-card sw-card">
+          <div v-if="native?.incomplete" class="iq-err iq-incomplete">
+            {{ t('OAP stopped before the end, so traces may be missing.') }} {{ native.incomplete }}
+          </div>
           <header class="iq-list-head">
             <h4>{{ isSegmentList ? t('Segments') : t('Traces') }}</h4>
             <span class="hint">{{ displayRows.length }}<template v-if="brushedKeys.length"> / {{ rows.length }}</template> {{ isSegmentList ? t('segments') : t('traces') }}</span>
@@ -1038,6 +1042,7 @@ useEscapeToClose(() => selectedTraceId.value !== null, closeDetail);
 .iq-empty, .iq-err { padding: 24px; text-align: center; color: var(--sw-fg-3); font-size: 12px; }
 .iq-empty.sm { padding: 14px; }
 .iq-err { color: var(--sw-err); }
+.iq-incomplete { padding: 8px 14px; text-align: left; border-bottom: 1px solid var(--sw-line); }
 .iq-list-card { padding: 0; display: flex; flex-direction: column; min-height: 0; max-height: calc(100vh - 80px); overflow: hidden; }
 .iq-list-head { display: flex; align-items: baseline; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--sw-line); flex: 0 0 auto; }
 .iq-list-head h4 { margin: 0; font-size: 12px; font-weight: 600; color: var(--sw-fg-0); }

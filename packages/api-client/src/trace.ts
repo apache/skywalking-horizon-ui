@@ -367,7 +367,13 @@ export interface NativeTraceListResponse {
    *  whether list rows already carry spans (`queryTraces`) or need a
    *  follow-up `queryTrace` fetch (`queryBasicTraces`). */
   api: TraceQueryApi;
+  /** The traces came from OAP's streaming query API, which returns what
+   *  `queryTraces` returns. */
+  streamed?: boolean;
   traces: NativeTraceListRow[];
+  /** Why the page is not complete: OAP or its storage failed after the traces
+   *  here had arrived. They are whole; others may be missing. */
+  incomplete?: string;
   /** OAP holds at least one more trace after this page — the list was capped
    *  by the operator's limit. `TraceBrief` carries no total, so this says
    *  there IS more, never how much more. */
