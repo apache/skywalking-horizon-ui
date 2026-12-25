@@ -393,7 +393,7 @@ function setWidgetFormat(v: string): void {
   if (props.readOnly) return;
   const w = editingWidget.value;
   if (!w) return;
-  if (v === 'int' || v === 'decimal' || v === 'compact' || v === 'duration' || v === 'enum') w.format = v;
+  if (v === 'int' || v === 'decimal' || v === 'compact' || v === 'duration' || v === 'elapsed' || v === 'enum') w.format = v;
   else delete w.format;
   // Only an enum card reads its value map, and its editor shows only for enum.
   if (w.format !== 'enum') {
@@ -1074,6 +1074,7 @@ onBeforeUnmount(() => {
                   <option value="decimal">decimal</option>
                   <option value="compact">compact</option>
                   <option value="duration">duration</option>
+                  <option value="elapsed">elapsed</option>
                   <option v-if="selectedWidget.type === 'card'" value="enum">enum</option>
                 </select>
               </label>

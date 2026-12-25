@@ -50,7 +50,7 @@ const props = withDefaults(
     headers?: [string, string];
     showValues?: boolean;
     unit?: string;
-    format?: 'int' | 'decimal' | 'compact' | 'duration' | 'enum';
+    format?: 'int' | 'decimal' | 'compact' | 'duration' | 'elapsed' | 'enum';
     /** Multi-entity compare cohort. When >=2, prepend an Entity column
      *  and group rows by entity (in this order). */
     entities?: ReadonlyArray<CompareEntity>;

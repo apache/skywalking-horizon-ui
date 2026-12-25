@@ -1,0 +1,281 @@
+{
+  "alias": "Envoy Gateway",
+  "group": "网关",
+  "slots": {
+    "services": "网关",
+    "instances": "代理",
+    "endpoints": "集群"
+  },
+  "layer-header": {
+    "columns": [
+      {
+        "label": "RPS"
+      },
+      {
+        "label": "平均延迟"
+      },
+      {
+        "label": "5xx/秒"
+      },
+      {
+        "label": "xDS 状态"
+      }
+    ]
+  },
+  "dashboards": {
+    "service": [
+      {
+        "id": "live_proxies",
+        "title": "存活代理数",
+        "tip": "server_live 指标为 1 的上报 Envoy 代理 Pod 数量。"
+      },
+      {
+        "id": "xds_connected",
+        "title": "xDS 连接状态",
+        "tip": "所有 Envoy 代理 Pod 是否均与控制面保持活跃的 xDS 流。",
+        "valueMap": {
+          "1": "已连接",
+          "0": "已断开"
+        }
+      },
+      {
+        "id": "warming_clusters",
+        "title": "预热中集群数",
+        "tip": "当前处于预热阶段、尚未就绪接收流量的集群数量。"
+      },
+      {
+        "id": "tls_cert_expiry",
+        "title": "TLS 证书最短剩余天数",
+        "tip": "距离最早过期的 Envoy TLS 证书的剩余天数。"
+      },
+      {
+        "id": "downstream_http_rps",
+        "title": "下游 HTTP RPS"
+      },
+      {
+        "id": "downstream_http_status_rps",
+        "title": "下游状态码 RPS"
+      },
+      {
+        "id": "downstream_http_latency_avg",
+        "title": "下游平均延迟"
+      },
+      {
+        "id": "downstream_http_latency_percentile",
+        "title": "下游延迟分位"
+      },
+      {
+        "id": "downstream_cx_active",
+        "title": "活跃下游连接数",
+        "expressionLabels": [
+          "HTTP",
+          "监听器总计"
+        ]
+      },
+      {
+        "id": "downstream_http_bandwidth",
+        "title": "下游 HTTP 带宽",
+        "expressionLabels": [
+          "RX",
+          "TX"
+        ]
+      },
+      {
+        "id": "upstream_rq_rps",
+        "title": "上游 RPS"
+      },
+      {
+        "id": "upstream_rq_status_rps",
+        "title": "上游状态码 RPS"
+      },
+      {
+        "id": "upstream_latency_percentile",
+        "title": "上游延迟分位"
+      },
+      {
+        "id": "upstream_cx_active",
+        "title": "活跃上游连接数"
+      },
+      {
+        "id": "upstream_resilience",
+        "title": "上游重试 / 超时 / 连接失败",
+        "expressionLabels": [
+          "重试",
+          "超时",
+          "连接失败"
+        ]
+      },
+      {
+        "id": "ratelimit_limited_rate",
+        "title": "被限流请求"
+      },
+      {
+        "id": "xds_update_rejected_rate",
+        "title": "xDS 拒绝更新",
+        "tip": "Envoy 代理每分钟拒绝的 CDS 和 LDS 更新次数。"
+      },
+      {
+        "id": "downstream_tcp_cx_rate",
+        "title": "下游 TCP 连接数/秒"
+      },
+      {
+        "id": "downstream_tcp_bandwidth",
+        "title": "下游 TCP 带宽",
+        "expressionLabels": [
+          "RX",
+          "TX"
+        ]
+      }
+    ],
+    "instance": [
+      {
+        "id": "server_live",
+        "title": "服务存活状态",
+        "valueMap": {
+          "1": "存活",
+          "0": "异常"
+        }
+      },
+      {
+        "id": "xds_connected",
+        "title": "xDS 连接状态",
+        "valueMap": {
+          "1": "已连接",
+          "0": "已断开"
+        }
+      },
+      {
+        "id": "server_uptime",
+        "title": "运行时长"
+      },
+      {
+        "id": "worker_threads",
+        "title": "工作线程数"
+      },
+      {
+        "id": "warming_clusters",
+        "title": "预热中集群数"
+      },
+      {
+        "id": "tls_cert_expiry",
+        "title": "TLS 证书最短剩余天数"
+      },
+      {
+        "id": "downstream_http_rps",
+        "title": "下游 HTTP RPS"
+      },
+      {
+        "id": "downstream_http_status_rps",
+        "title": "下游状态码 RPS"
+      },
+      {
+        "id": "downstream_http_latency_avg",
+        "title": "下游平均延迟"
+      },
+      {
+        "id": "downstream_http_latency_percentile",
+        "title": "下游延迟分位"
+      },
+      {
+        "id": "downstream_cx_active",
+        "title": "活跃下游连接数",
+        "expressionLabels": [
+          "HTTP",
+          "监听器总计"
+        ]
+      },
+      {
+        "id": "downstream_http_bandwidth",
+        "title": "下游 HTTP 带宽",
+        "expressionLabels": [
+          "RX",
+          "TX"
+        ]
+      },
+      {
+        "id": "upstream_rq_rps",
+        "title": "上游 RPS"
+      },
+      {
+        "id": "upstream_latency_percentile",
+        "title": "上游延迟分位"
+      },
+      {
+        "id": "upstream_resilience",
+        "title": "上游重试 / 超时 / 连接失败",
+        "expressionLabels": [
+          "重试",
+          "超时",
+          "连接失败"
+        ]
+      },
+      {
+        "id": "memory",
+        "title": "Envoy 内存",
+        "expressionLabels": [
+          "已分配",
+          "堆大小"
+        ]
+      }
+    ],
+    "endpoint": [
+      {
+        "id": "membership_total",
+        "title": "端点总数"
+      },
+      {
+        "id": "membership_healthy",
+        "title": "健康端点数"
+      },
+      {
+        "id": "membership_degraded",
+        "title": "降级端点数"
+      },
+      {
+        "id": "outlier_ejections_active",
+        "title": "活跃异常驱逐数"
+      },
+      {
+        "id": "upstream_rq_rps",
+        "title": "集群 RPS"
+      },
+      {
+        "id": "upstream_rq_status_rps",
+        "title": "集群状态码 RPS"
+      },
+      {
+        "id": "upstream_latency_avg",
+        "title": "集群平均延迟"
+      },
+      {
+        "id": "upstream_latency_percentile",
+        "title": "集群延迟分位"
+      },
+      {
+        "id": "upstream_cx_active",
+        "title": "活跃连接数"
+      },
+      {
+        "id": "upstream_bandwidth",
+        "title": "集群带宽",
+        "expressionLabels": [
+          "RX",
+          "TX"
+        ]
+      },
+      {
+        "id": "upstream_retries_timeouts",
+        "title": "重试与超时",
+        "expressionLabels": [
+          "重试",
+          "超时"
+        ]
+      },
+      {
+        "id": "circuit_breaker_overflow_rate",
+        "title": "熔断溢出",
+        "tip": "每分钟连接和待处理请求的熔断溢出次数。"
+      }
+    ]
+  }
+}

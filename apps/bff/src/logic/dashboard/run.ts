@@ -275,11 +275,17 @@ export async function runWidgets(
       // A colored enum card whose metric is labeled (e.g. K8s node
       // conditions → one row per active condition) keeps the labels so
       // the tile renders them as colored status chips; every other card
-      // collapses to the scalar average as before.
+      // collapses to the scalar average as before. Check raw metric.labels
+      // directly so parseTable's value-id timestamp fallback cannot turn
+      // a scalar SINGLE_VALUE result into a synthetic label row.
       if (widget.format === 'enum' && widget.valueColors) {
-        const rows = parseTable(data[`w${wIdx}_e0`]);
-        if (rows && rows.some((r) => r.labels.length > 0)) {
-          return { id: widget.id, table: rows };
+        const raw = data[`w${wIdx}_e0`];
+        const hasRealLabels = (raw?.results ?? []).some((rs) => (rs.metric?.labels?.length ?? 0) > 0);
+        if (hasRealLabels) {
+          const rows = parseTable(raw);
+          if (rows && rows.some((r) => r.labels.length > 0)) {
+            return { id: widget.id, table: rows };
+          }
         }
       }
       const first = widget.expressions.map((_, eIdx) =>

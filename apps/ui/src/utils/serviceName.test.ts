@@ -144,6 +144,21 @@ describe('resolveServiceIdentity', () => {
     });
   });
 
+  it('stacks legacy + cluster rule — strips `envoy-gateway::` from captured service', () => {
+    const rule = {
+      pattern: '^(?<service>[^.]+)\\.(?<namespace>[^.]+)(?:\\..*)?$',
+      displayGroup: 'service',
+      valueGroup: 'namespace',
+      alias: 'namespace',
+    };
+    expect(resolveServiceIdentity('envoy-gateway::eg.default', rule)).toEqual({
+      display: 'eg',
+      cluster: 'default',
+      clusterAlias: 'namespace',
+      legacyGroup: 'envoy-gateway',
+    });
+  });
+
   it('partial cluster match (display only, no value) preserves display + legacy group', () => {
     const rule = {
       pattern: '^(?<service>[^.]+)$',

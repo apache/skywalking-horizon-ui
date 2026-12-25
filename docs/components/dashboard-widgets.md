@@ -25,7 +25,7 @@ Six widget types render on per-layer dashboards. Each `widget.type` you set in a
 | `expressionUnits[]` | Per-expression unit override (mixed-unit charts). |
 | `expressionAxes[]` | `0` = left axis (default), `1` = right axis. |
 | `unit` | Widget-level default. |
-| `format` | `int`, `decimal`, `compact`, `duration` (a seconds value rendered as a human time-ago, e.g. "5m 20s ago"), `enum` (a coded value mapped to a label via `valueMap`). |
+| `format` | `int`, `decimal`, `compact`, `duration` (a seconds value rendered as a human time-ago, e.g. "5m 20s ago"), `elapsed` (a seconds value rendered as an adaptive duration without " ago", e.g. "6d 23h", "1m 30s", "45s"; compact on chart axes), `enum` (a coded value mapped to a label via `valueMap`). |
 | `valueMap` | `card` with `format: "enum"` — maps a coded metric value (or label value) to the display label. |
 | `valueColors` | `card` with `format: "enum"` — maps a value to a status-chip color: `ok`, `warn`, `err`, `info`, or `neutral`. See [Status chips](#status-chips-valuecolors). |
 | `traceDrill` | `line` only — `{ "mode": "latency" \| "error" }` links data points to the matching traces. See [Metric-to-trace drill](#metric-to-trace-drill-tracedrill). |
@@ -62,9 +62,7 @@ A `line` widget with a scalar-shaped MQE renders a one-point chart, which is mis
 
 ### Status chips (`valueColors`)
 
-An enum card can render **colored status chips** instead of a single number. When the widget sets `format: "enum"` together with a `valueColors` map and its MQE is a labeled `latest(…)` metric, each returned row whose label value is mapped (in `valueColors` or `valueMap`) renders as one chip: the chip text comes from `valueMap` (falling back to the raw value), and the chip color from `valueColors` — `ok`, `warn`, `err`, `info` (the theme's healthy / warning / error / informational status colors), or `neutral` (gray, also the fallback for a mapped value with no color).
-
-Only mapped values render — unmapped rows are dropped, so the card stays on the states you care about. When the metric returns no labeled rows, the card falls back to its normal single value. While comparing entities, the card shows the per-entity value rows instead of chips.
+An enum card can render **colored status chips** instead of a single number. When the widget sets `format: "enum"` together with a `valueColors` map and its MQE is a labeled `latest(…)` metric, each returned row whose label value is mapped (in `valueColors` or `valueMap`) renders as one chip: the chip text comes from `valueMap` (falling back to the raw value), and the chip color from `valueColors` — `ok`, `warn`, `err`, `info` (the theme's healthy / warning / error / informational status colors), or `neutral` (gray, also the fallback for a mapped value with no color). Only mapped labeled rows render — unmapped rows are dropped, so the card stays on the states you care about. When the metric returns no labeled rows (a scalar `latest(…)` metric), the card renders one status chip using `valueMap` for its label (falling back to the formatted value) and `valueColors` keyed by the rounded integer (falling back to `neutral`). While comparing entities, the card shows the per-entity value rows instead of chips.
 
 The bundled `K8S` layer uses this for its node-status card — a healthy node shows a green **Ready** chip, and any pressure condition surfaces in amber:
 

@@ -78,6 +78,9 @@ export function fmtMetric(v: number | null | undefined): string {
  *   - `'decimal'` → always one decimal place, no SI.
  *   - `'duration'`→ a SECONDS value rendered as a human time-ago
  *                   (`5m 20s ago`) — for "time since" / age metrics.
+ *   - `'elapsed'` → a SECONDS value rendered as an adaptive duration
+ *                   without ` ago` (`6d 23h`, `1m 30s`, `45s`) — for
+ *                   uptime / elapsed duration metrics.
  *   - `'compact'` / undefined → defer to {@link fmtMetric}.
  *
  * Used by metrics that are intrinsically integral (pod count, replica
@@ -85,7 +88,7 @@ export function fmtMetric(v: number | null | undefined): string {
  * 3-decimal precision, say). The `format` field rides on
  * `DashboardWidget` so it's part of the bundled layer JSON.
  */
-export type MetricFormat = 'int' | 'decimal' | 'compact' | 'duration' | 'enum';
+export type MetricFormat = 'int' | 'decimal' | 'compact' | 'duration' | 'elapsed' | 'enum';
 
 /**
  * Human duration from a SECONDS value — for "time since" / age / staleness
@@ -127,6 +130,9 @@ export function fmtMetricAs(
   }
   if (format === 'duration') {
     return `${formatDuration(v)} ago`;
+  }
+  if (format === 'elapsed') {
+    return formatDuration(v);
   }
   return fmtMetric(v);
 }

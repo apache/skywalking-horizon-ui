@@ -1,0 +1,238 @@
+{
+  "alias": "Envoy Gateway 控制面",
+  "group": "网关",
+  "slots": {
+    "services": "控制面",
+    "instances": "控制器"
+  },
+  "layer-header": {
+    "columns": [
+      {
+        "label": "xDS 更新/秒"
+      },
+      {
+        "label": "状态更新/秒"
+      },
+      {
+        "label": "Watchable/秒"
+      },
+      {
+        "label": "工作队列深度"
+      }
+    ]
+  },
+  "dashboards": {
+    "service": [
+      {
+        "id": "xds_snapshot_create_rate",
+        "title": "xDS 快照创建/秒"
+      },
+      {
+        "id": "xds_snapshot_update_rate",
+        "title": "xDS 快照更新/秒"
+      },
+      {
+        "id": "watchable_subscribe_rate",
+        "title": "Watchable 订阅速率"
+      },
+      {
+        "id": "watchable_publish_rate",
+        "title": "Watchable 发布速率"
+      },
+      {
+        "id": "watchable_subscribe_latency_percentile",
+        "title": "Watchable 订阅延迟分位"
+      },
+      {
+        "id": "status_update_rate",
+        "title": "CRD 状态更新/秒"
+      },
+      {
+        "id": "status_update_latency_percentile",
+        "title": "CRD 状态更新延迟分位"
+      },
+      {
+        "id": "resource_apply_rate",
+        "title": "托管 K8s 资源应用/秒"
+      },
+      {
+        "id": "resource_apply_latency_percentile",
+        "title": "托管 K8s 资源应用延迟分位"
+      },
+      {
+        "id": "xds_snapshot_publish_rate",
+        "title": "xDS 发布/秒"
+      },
+      {
+        "id": "xds_nack_rate",
+        "title": "代理 xDS NACK/分钟"
+      },
+      {
+        "id": "xds_endpoint_refresh_latency_percentile",
+        "title": "快速路径端点刷新延迟分位"
+      },
+      {
+        "id": "xds_endpoint_refresh_skipped_rate",
+        "title": "快速路径端点刷新跳过/分钟"
+      },
+      {
+        "id": "watchable_panics_rate",
+        "title": "Watchable 恢复的 Panic/分钟"
+      },
+      {
+        "id": "resource_delete_rate",
+        "title": "托管 K8s 资源删除/秒"
+      },
+      {
+        "id": "reconcile_debounce_pending",
+        "title": "调谐防抖待处理批次"
+      },
+      {
+        "id": "reconcile_debounce_delay_percentile",
+        "title": "调谐防抖延迟分位"
+      },
+      {
+        "id": "wasm_cache_entries",
+        "title": "Wasm 缓存条目数"
+      },
+      {
+        "id": "wasm_remote_fetch_rate",
+        "title": "Wasm 远程拉取/分钟"
+      },
+      {
+        "id": "wasm_cache_lookup_rate",
+        "title": "Wasm 缓存查询/分钟"
+      },
+      {
+        "id": "cpu_usage",
+        "title": "控制器 CPU 使用率"
+      },
+      {
+        "id": "memory",
+        "title": "控制器内存",
+        "expressionLabels": [
+          "RSS",
+          "Go 堆使用"
+        ]
+      },
+      {
+        "id": "go_goroutines",
+        "title": "Goroutines"
+      },
+      {
+        "id": "workqueue_depth",
+        "title": "工作队列深度"
+      },
+      {
+        "id": "k8s_client_latency_avg",
+        "title": "K8s API 客户端平均延迟"
+      }
+    ],
+    "instance": [
+      {
+        "id": "xds_snapshot_create_rate",
+        "title": "xDS 快照创建/秒"
+      },
+      {
+        "id": "xds_snapshot_update_rate",
+        "title": "xDS 快照更新/秒"
+      },
+      {
+        "id": "watchable_subscribe_rate",
+        "title": "Watchable 订阅速率"
+      },
+      {
+        "id": "watchable_publish_rate",
+        "title": "Watchable 发布速率"
+      },
+      {
+        "id": "watchable_subscribe_latency_percentile",
+        "title": "Watchable 订阅延迟分位"
+      },
+      {
+        "id": "status_update_rate",
+        "title": "CRD 状态更新/秒"
+      },
+      {
+        "id": "status_update_latency_percentile",
+        "title": "CRD 状态更新延迟分位"
+      },
+      {
+        "id": "resource_apply_rate",
+        "title": "托管 K8s 资源应用/秒"
+      },
+      {
+        "id": "resource_apply_latency_percentile",
+        "title": "托管 K8s 资源应用延迟分位"
+      },
+      {
+        "id": "xds_snapshot_publish_rate",
+        "title": "xDS 发布/秒"
+      },
+      {
+        "id": "xds_nack_rate",
+        "title": "代理 xDS NACK/分钟"
+      },
+      {
+        "id": "xds_endpoint_refresh_latency_percentile",
+        "title": "快速路径端点刷新延迟分位"
+      },
+      {
+        "id": "xds_endpoint_refresh_skipped_rate",
+        "title": "快速路径端点刷新跳过/分钟"
+      },
+      {
+        "id": "watchable_panics_rate",
+        "title": "Watchable 恢复的 Panic/分钟"
+      },
+      {
+        "id": "resource_delete_rate",
+        "title": "托管 K8s 资源删除/秒"
+      },
+      {
+        "id": "reconcile_debounce_pending",
+        "title": "调谐防抖待处理批次"
+      },
+      {
+        "id": "reconcile_debounce_delay_percentile",
+        "title": "调谐防抖延迟分位"
+      },
+      {
+        "id": "wasm_cache_entries",
+        "title": "Wasm 缓存条目数"
+      },
+      {
+        "id": "wasm_remote_fetch_rate",
+        "title": "Wasm 远程拉取/分钟"
+      },
+      {
+        "id": "wasm_cache_lookup_rate",
+        "title": "Wasm 缓存查询/分钟"
+      },
+      {
+        "id": "cpu_usage",
+        "title": "控制器 CPU 使用率"
+      },
+      {
+        "id": "memory",
+        "title": "控制器内存",
+        "expressionLabels": [
+          "RSS",
+          "Go 堆使用"
+        ]
+      },
+      {
+        "id": "go_goroutines",
+        "title": "Goroutines"
+      },
+      {
+        "id": "workqueue_depth",
+        "title": "工作队列深度"
+      },
+      {
+        "id": "k8s_client_latency_avg",
+        "title": "K8s API 客户端平均延迟"
+      }
+    ]
+  }
+}

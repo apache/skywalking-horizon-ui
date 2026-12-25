@@ -122,6 +122,10 @@ function chipColor(w: DashboardWidget, row: ChipRow): 'ok' | 'warn' | 'err' | 'i
   const c = w.valueColors?.[chipKey(w, row)];
   return c === 'ok' || c === 'warn' || c === 'err' || c === 'info' ? c : 'neutral';
 }
+function scalarChipColor(w: DashboardWidget, v: number): 'ok' | 'warn' | 'err' | 'info' | 'neutral' {
+  const c = w.valueColors?.[String(Math.round(v))];
+  return c === 'ok' || c === 'warn' || c === 'err' || c === 'info' ? c : 'neutral';
+}
 // Only conditions the operator mapped are shown — keeps the status card on the
 // health conditions (Ready / *Pressure) and drops informational K8s noise.
 function chipRows(w: DashboardWidget, res: DashboardWidgetResult | undefined): ChipRow[] {
@@ -194,6 +198,15 @@ function chipRows(w: DashboardWidget, res: DashboardWidgetResult | undefined): C
             class="status-chip"
             :class="`sc-${chipColor(widget, row)}`"
           >{{ chipLabel(widget, row) }}</span>
+        </div>
+        <div
+          v-else-if="!compareMode && widget.format === 'enum' && widget.valueColors && result(widget.id)?.value != null"
+          class="card-chips"
+        >
+          <span
+            class="status-chip"
+            :class="`sc-${scalarChipColor(widget, result(widget.id)!.value!)}`"
+          >{{ cardText(widget) }}</span>
         </div>
         <div v-else-if="compareMode" class="card-compare">
           <div v-for="e in compareEntities" :key="e" class="cc-row">

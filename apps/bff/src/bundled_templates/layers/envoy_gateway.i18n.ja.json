@@ -1,0 +1,281 @@
+{
+  "alias": "Envoy Gateway",
+  "group": "ゲートウェイ",
+  "slots": {
+    "services": "ゲートウェイ",
+    "instances": "プロキシ",
+    "endpoints": "クラスタ"
+  },
+  "layer-header": {
+    "columns": [
+      {
+        "label": "RPS"
+      },
+      {
+        "label": "平均レイテンシ"
+      },
+      {
+        "label": "5xx/秒"
+      },
+      {
+        "label": "xDS 状態"
+      }
+    ]
+  },
+  "dashboards": {
+    "service": [
+      {
+        "id": "live_proxies",
+        "title": "稼働プロキシ数",
+        "tip": "server_live ゲージが 1 の Envoy プロキシ Pod 数。"
+      },
+      {
+        "id": "xds_connected",
+        "title": "xDS 接続状態",
+        "tip": "すべての Envoy プロキシ Pod がコントロールプレーンとのアクティブな xDS ストリームを維持しているかどうか。",
+        "valueMap": {
+          "1": "接続中",
+          "0": "切断"
+        }
+      },
+      {
+        "id": "warming_clusters",
+        "title": "ウォームアップ中クラスタ",
+        "tip": "ウォームアップ中でまだトラフィックを処理できないクラスタ数。"
+      },
+      {
+        "id": "tls_cert_expiry",
+        "title": "TLS 証明書最短残日数",
+        "tip": "最も早く期限切れになる Envoy TLS 証明書の残り日数。"
+      },
+      {
+        "id": "downstream_http_rps",
+        "title": "ダウンストリーム HTTP RPS"
+      },
+      {
+        "id": "downstream_http_status_rps",
+        "title": "ダウンストリームステータス別 RPS"
+      },
+      {
+        "id": "downstream_http_latency_avg",
+        "title": "ダウンストリーム平均レイテンシ"
+      },
+      {
+        "id": "downstream_http_latency_percentile",
+        "title": "ダウンストリームレイテンシパーセンタイル"
+      },
+      {
+        "id": "downstream_cx_active",
+        "title": "アクティブなダウンストリーム接続数",
+        "expressionLabels": [
+          "HTTP",
+          "リスナー合計"
+        ]
+      },
+      {
+        "id": "downstream_http_bandwidth",
+        "title": "ダウンストリーム HTTP 帯域幅",
+        "expressionLabels": [
+          "RX",
+          "TX"
+        ]
+      },
+      {
+        "id": "upstream_rq_rps",
+        "title": "アップストリーム RPS"
+      },
+      {
+        "id": "upstream_rq_status_rps",
+        "title": "アップストリームステータス別 RPS"
+      },
+      {
+        "id": "upstream_latency_percentile",
+        "title": "アップストリームレイテンシパーセンタイル"
+      },
+      {
+        "id": "upstream_cx_active",
+        "title": "アクティブなアップストリーム接続数"
+      },
+      {
+        "id": "upstream_resilience",
+        "title": "アップストリーム リトライ / タイムアウト / 接続失敗",
+        "expressionLabels": [
+          "リトライ",
+          "タイムアウト",
+          "接続失敗"
+        ]
+      },
+      {
+        "id": "ratelimit_limited_rate",
+        "title": "レート制限されたリクエスト"
+      },
+      {
+        "id": "xds_update_rejected_rate",
+        "title": "拒否された xDS 更新",
+        "tip": "Envoy プロキシによって 1 分あたりに拒否された CDS および LDS 更新数。"
+      },
+      {
+        "id": "downstream_tcp_cx_rate",
+        "title": "ダウンストリーム TCP 接続数/秒"
+      },
+      {
+        "id": "downstream_tcp_bandwidth",
+        "title": "ダウンストリーム TCP 帯域幅",
+        "expressionLabels": [
+          "RX",
+          "TX"
+        ]
+      }
+    ],
+    "instance": [
+      {
+        "id": "server_live",
+        "title": "サーバー稼働状態",
+        "valueMap": {
+          "1": "稼働中",
+          "0": "停止"
+        }
+      },
+      {
+        "id": "xds_connected",
+        "title": "xDS 接続状態",
+        "valueMap": {
+          "1": "接続中",
+          "0": "切断"
+        }
+      },
+      {
+        "id": "server_uptime",
+        "title": "稼働時間"
+      },
+      {
+        "id": "worker_threads",
+        "title": "ワーカースレッド数"
+      },
+      {
+        "id": "warming_clusters",
+        "title": "ウォームアップ中クラスタ"
+      },
+      {
+        "id": "tls_cert_expiry",
+        "title": "TLS 証明書最短残日数"
+      },
+      {
+        "id": "downstream_http_rps",
+        "title": "ダウンストリーム HTTP RPS"
+      },
+      {
+        "id": "downstream_http_status_rps",
+        "title": "ダウンストリームステータス別 RPS"
+      },
+      {
+        "id": "downstream_http_latency_avg",
+        "title": "ダウンストリーム平均レイテンシ"
+      },
+      {
+        "id": "downstream_http_latency_percentile",
+        "title": "ダウンストリームレイテンシパーセンタイル"
+      },
+      {
+        "id": "downstream_cx_active",
+        "title": "アクティブなダウンストリーム接続数",
+        "expressionLabels": [
+          "HTTP",
+          "リスナー合計"
+        ]
+      },
+      {
+        "id": "downstream_http_bandwidth",
+        "title": "ダウンストリーム HTTP 帯域幅",
+        "expressionLabels": [
+          "RX",
+          "TX"
+        ]
+      },
+      {
+        "id": "upstream_rq_rps",
+        "title": "アップストリーム RPS"
+      },
+      {
+        "id": "upstream_latency_percentile",
+        "title": "アップストリームレイテンシパーセンタイル"
+      },
+      {
+        "id": "upstream_resilience",
+        "title": "アップストリーム リトライ / タイムアウト / 接続失敗",
+        "expressionLabels": [
+          "リトライ",
+          "タイムアウト",
+          "接続失敗"
+        ]
+      },
+      {
+        "id": "memory",
+        "title": "Envoy メモリ",
+        "expressionLabels": [
+          "割り当て済み",
+          "ヒープサイズ"
+        ]
+      }
+    ],
+    "endpoint": [
+      {
+        "id": "membership_total",
+        "title": "総エンドポイント数"
+      },
+      {
+        "id": "membership_healthy",
+        "title": "正常エンドポイント数"
+      },
+      {
+        "id": "membership_degraded",
+        "title": "劣化エンドポイント数"
+      },
+      {
+        "id": "outlier_ejections_active",
+        "title": "アクティブな異常検知イジェクション"
+      },
+      {
+        "id": "upstream_rq_rps",
+        "title": "クラスタ RPS"
+      },
+      {
+        "id": "upstream_rq_status_rps",
+        "title": "クラスタステータス別 RPS"
+      },
+      {
+        "id": "upstream_latency_avg",
+        "title": "クラスタ平均レイテンシ"
+      },
+      {
+        "id": "upstream_latency_percentile",
+        "title": "クラスタレイテンシパーセンタイル"
+      },
+      {
+        "id": "upstream_cx_active",
+        "title": "アクティブな接続数"
+      },
+      {
+        "id": "upstream_bandwidth",
+        "title": "クラスタ帯域幅",
+        "expressionLabels": [
+          "RX",
+          "TX"
+        ]
+      },
+      {
+        "id": "upstream_retries_timeouts",
+        "title": "リトライとタイムアウト",
+        "expressionLabels": [
+          "リトライ",
+          "タイムアウト"
+        ]
+      },
+      {
+        "id": "circuit_breaker_overflow_rate",
+        "title": "サーキットブレーカーオーバーフロー",
+        "tip": "1 分あたりの接続および保留中リクエストのサーキットブレーカーオーバーフロー回数。"
+      }
+    ]
+  }
+}

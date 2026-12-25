@@ -1,0 +1,733 @@
+{
+  "key": "ENVOY_GATEWAY_CP",
+  "alias": "Envoy Gateway Control Plane",
+  "group": "Gateways",
+  "color": "var(--sw-info)",
+  "documentLink": "https://skywalking.apache.org/docs/main/next/en/setup/backend/backend-envoy-gateway-monitoring/",
+  "aliases": {
+    "services": "Control Planes",
+    "instances": "Controllers"
+  },
+  "naming": {
+    "pattern": "^(?<service>[^.]+)\\.(?<namespace>[^.]+)(?:\\..*)?$",
+    "displayGroup": "service",
+    "valueGroup": "namespace",
+    "alias": "namespace"
+  },
+  "components": {
+    "service": true,
+    "instances": true,
+    "endpoints": false,
+    "topology": false,
+    "traces": false,
+    "logs": false
+  },
+  "layer-header": {
+    "orderBy": "xdsUpdates",
+    "columns": [
+      {
+        "metric": "xdsUpdates",
+        "label": "xDS Updates/s",
+        "unit": "ops/s",
+        "mqe": "aggregate_labels(meter_envoy_gw_cp_sv_xds_snapshot_update_rate,sum)",
+        "aggregation": "sum"
+      },
+      {
+        "metric": "statusUpdates",
+        "label": "Status Updates/s",
+        "unit": "ops/s",
+        "mqe": "aggregate_labels(meter_envoy_gw_cp_sv_status_update_rate,sum)",
+        "aggregation": "sum"
+      },
+      {
+        "metric": "watchableRate",
+        "label": "Watchable/s",
+        "unit": "ops/s",
+        "mqe": "aggregate_labels(meter_envoy_gw_cp_sv_watchable_subscribe_rate,sum)",
+        "aggregation": "sum"
+      },
+      {
+        "metric": "workqueueDepth",
+        "label": "Workqueue Depth",
+        "mqe": "aggregate_labels(meter_envoy_gw_cp_sv_workqueue_depth,sum)",
+        "aggregation": "avg"
+      }
+    ]
+  },
+  "dashboards": {
+    "service": [
+      {
+        "id": "xds_snapshot_create_rate",
+        "title": "xDS Snapshot Creates/s",
+        "type": "line",
+        "unit": "ops/s",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_cp_sv_xds_snapshot_create_rate,sum(status))"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "xds_snapshot_update_rate",
+        "title": "xDS Snapshot Updates/s",
+        "type": "line",
+        "unit": "ops/s",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_cp_sv_xds_snapshot_update_rate,sum(status))"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "watchable_subscribe_rate",
+        "title": "Watchable Subscribe Rate",
+        "type": "line",
+        "unit": "ops/s",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_cp_sv_watchable_subscribe_rate,sum(runner))"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "watchable_publish_rate",
+        "title": "Watchable Publish Rate",
+        "type": "line",
+        "unit": "ops/s",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_cp_sv_watchable_publish_rate,sum(runner))"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "watchable_subscribe_latency_percentile",
+        "title": "Watchable Subscribe Latency Percentile",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "meter_envoy_gw_cp_sv_watchable_subscribe_latency_percentile"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "status_update_rate",
+        "title": "CRD Status Updates/s",
+        "type": "line",
+        "unit": "ops/s",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_cp_sv_status_update_rate,sum(kind))"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "status_update_latency_percentile",
+        "title": "CRD Status Update Latency Percentile",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "meter_envoy_gw_cp_sv_status_update_latency_percentile"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "resource_apply_rate",
+        "title": "Managed K8s Resource Applies/s",
+        "type": "line",
+        "unit": "ops/s",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_cp_sv_resource_apply_rate,sum(kind))"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "resource_apply_latency_percentile",
+        "title": "Managed K8s Resource Apply Latency Percentile",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "meter_envoy_gw_cp_sv_resource_apply_latency_percentile"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "xds_snapshot_publish_rate",
+        "title": "xDS Publications/s",
+        "type": "line",
+        "unit": "ops/s",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_cp_sv_xds_snapshot_publish_rate,sum(path))"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "aggregate_labels(meter_envoy_gw_cp_sv_xds_snapshot_publish_rate,sum(path))",
+          "op": "exists"
+        },
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "xds_nack_rate",
+        "title": "Proxy xDS NACKs/min",
+        "type": "line",
+        "unit": "ops/min",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_cp_sv_xds_nack_rate,sum(typeURL))"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "aggregate_labels(meter_envoy_gw_cp_sv_xds_nack_rate,sum(typeURL))",
+          "op": "exists"
+        },
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "xds_endpoint_refresh_latency_percentile",
+        "title": "Fast-Path Endpoint Refresh Latency Percentile",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "meter_envoy_gw_cp_sv_xds_endpoint_refresh_latency_percentile"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "meter_envoy_gw_cp_sv_xds_endpoint_refresh_latency_percentile",
+          "op": "exists"
+        },
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "xds_endpoint_refresh_skipped_rate",
+        "title": "Fast-Path Endpoint Refresh Skips/min",
+        "type": "line",
+        "unit": "ops/min",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_cp_sv_xds_endpoint_refresh_skipped_rate,sum(reason))"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "aggregate_labels(meter_envoy_gw_cp_sv_xds_endpoint_refresh_skipped_rate,sum(reason))",
+          "op": "exists"
+        },
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "watchable_panics_rate",
+        "title": "Watchable Recovered Panics/min",
+        "type": "line",
+        "unit": "count/min",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_cp_sv_watchable_panics_rate,sum)"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "aggregate_labels(meter_envoy_gw_cp_sv_watchable_panics_rate,sum)",
+          "op": "exists"
+        },
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "resource_delete_rate",
+        "title": "Managed K8s Resource Deletes/s",
+        "type": "line",
+        "unit": "ops/s",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_cp_sv_resource_delete_rate,sum(kind))"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "aggregate_labels(meter_envoy_gw_cp_sv_resource_delete_rate,sum(kind))",
+          "op": "exists"
+        },
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "reconcile_debounce_pending",
+        "title": "Reconcile Debounce Pending Batch",
+        "type": "line",
+        "format": "int",
+        "expressions": [
+          "meter_envoy_gw_cp_sv_reconcile_debounce_pending"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "meter_envoy_gw_cp_sv_reconcile_debounce_pending",
+          "op": "exists"
+        },
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "reconcile_debounce_delay_percentile",
+        "title": "Reconcile Debounce Delay Percentile",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "meter_envoy_gw_cp_sv_reconcile_debounce_delay_percentile"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "meter_envoy_gw_cp_sv_reconcile_debounce_delay_percentile",
+          "op": "exists"
+        },
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "wasm_cache_entries",
+        "title": "Wasm Cache Entries",
+        "type": "line",
+        "format": "int",
+        "expressions": [
+          "meter_envoy_gw_cp_sv_wasm_cache_entries"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "meter_envoy_gw_cp_sv_wasm_cache_entries",
+          "op": "exists"
+        },
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "wasm_remote_fetch_rate",
+        "title": "Wasm Remote Fetches/min",
+        "type": "line",
+        "unit": "ops/min",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_cp_sv_wasm_remote_fetch_rate,sum(status))"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "aggregate_labels(meter_envoy_gw_cp_sv_wasm_remote_fetch_rate,sum(status))",
+          "op": "exists"
+        },
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "wasm_cache_lookup_rate",
+        "title": "Wasm Cache Lookups/min",
+        "type": "line",
+        "unit": "ops/min",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_cp_sv_wasm_cache_lookup_rate,sum(hit))"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "aggregate_labels(meter_envoy_gw_cp_sv_wasm_cache_lookup_rate,sum(hit))",
+          "op": "exists"
+        },
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "cpu_usage",
+        "title": "Controller CPU Usage",
+        "type": "line",
+        "unit": "%",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_cp_sv_cpu_usage,avg)"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "memory",
+        "title": "Controller Memory",
+        "type": "line",
+        "unit": "MB",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_cp_sv_resident_memory/1024/1024,sum)",
+          "aggregate_labels(meter_envoy_gw_cp_sv_go_heap_inuse/1024/1024,sum)"
+        ],
+        "expressionLabels": [
+          "RSS",
+          "Go Heap Inuse"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "go_goroutines",
+        "title": "Goroutines",
+        "type": "line",
+        "format": "int",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_cp_sv_go_goroutines,sum)"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "workqueue_depth",
+        "title": "Workqueue Depth",
+        "type": "line",
+        "format": "int",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_cp_sv_workqueue_depth,sum(name))"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "k8s_client_latency_avg",
+        "title": "K8s API Client Avg Latency",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "meter_envoy_gw_cp_sv_k8s_client_latency_avg"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      }
+    ],
+    "instance": [
+      {
+        "id": "xds_snapshot_create_rate",
+        "title": "xDS Snapshot Creates/s",
+        "type": "line",
+        "unit": "ops/s",
+        "expressions": [
+          "meter_envoy_gw_cp_ins_xds_snapshot_create_rate"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "xds_snapshot_update_rate",
+        "title": "xDS Snapshot Updates/s",
+        "type": "line",
+        "unit": "ops/s",
+        "expressions": [
+          "meter_envoy_gw_cp_ins_xds_snapshot_update_rate"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "watchable_subscribe_rate",
+        "title": "Watchable Subscribe Rate",
+        "type": "line",
+        "unit": "ops/s",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_cp_ins_watchable_subscribe_rate,sum(runner))"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "watchable_publish_rate",
+        "title": "Watchable Publish Rate",
+        "type": "line",
+        "unit": "ops/s",
+        "expressions": [
+          "meter_envoy_gw_cp_ins_watchable_publish_rate"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "watchable_subscribe_latency_percentile",
+        "title": "Watchable Subscribe Latency Percentile",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "meter_envoy_gw_cp_ins_watchable_subscribe_latency_percentile"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "status_update_rate",
+        "title": "CRD Status Updates/s",
+        "type": "line",
+        "unit": "ops/s",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_cp_ins_status_update_rate,sum(kind))"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "status_update_latency_percentile",
+        "title": "CRD Status Update Latency Percentile",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "meter_envoy_gw_cp_ins_status_update_latency_percentile"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "resource_apply_rate",
+        "title": "Managed K8s Resource Applies/s",
+        "type": "line",
+        "unit": "ops/s",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_cp_ins_resource_apply_rate,sum(kind))"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "resource_apply_latency_percentile",
+        "title": "Managed K8s Resource Apply Latency Percentile",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "meter_envoy_gw_cp_ins_resource_apply_latency_percentile"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "xds_snapshot_publish_rate",
+        "title": "xDS Publications/s",
+        "type": "line",
+        "unit": "ops/s",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_cp_ins_xds_snapshot_publish_rate,sum(path))"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "aggregate_labels(meter_envoy_gw_cp_ins_xds_snapshot_publish_rate,sum(path))",
+          "op": "exists"
+        },
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "xds_nack_rate",
+        "title": "Proxy xDS NACKs/min",
+        "type": "line",
+        "unit": "ops/min",
+        "expressions": [
+          "meter_envoy_gw_cp_ins_xds_nack_rate"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "meter_envoy_gw_cp_ins_xds_nack_rate",
+          "op": "exists"
+        },
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "xds_endpoint_refresh_latency_percentile",
+        "title": "Fast-Path Endpoint Refresh Latency Percentile",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "meter_envoy_gw_cp_ins_xds_endpoint_refresh_latency_percentile"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "meter_envoy_gw_cp_ins_xds_endpoint_refresh_latency_percentile",
+          "op": "exists"
+        },
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "xds_endpoint_refresh_skipped_rate",
+        "title": "Fast-Path Endpoint Refresh Skips/min",
+        "type": "line",
+        "unit": "ops/min",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_cp_ins_xds_endpoint_refresh_skipped_rate,sum(reason))"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "aggregate_labels(meter_envoy_gw_cp_ins_xds_endpoint_refresh_skipped_rate,sum(reason))",
+          "op": "exists"
+        },
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "watchable_panics_rate",
+        "title": "Watchable Recovered Panics/min",
+        "type": "line",
+        "unit": "count/min",
+        "expressions": [
+          "meter_envoy_gw_cp_ins_watchable_panics_rate"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "meter_envoy_gw_cp_ins_watchable_panics_rate",
+          "op": "exists"
+        },
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "resource_delete_rate",
+        "title": "Managed K8s Resource Deletes/s",
+        "type": "line",
+        "unit": "ops/s",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_cp_ins_resource_delete_rate,sum(kind))"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "aggregate_labels(meter_envoy_gw_cp_ins_resource_delete_rate,sum(kind))",
+          "op": "exists"
+        },
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "reconcile_debounce_pending",
+        "title": "Reconcile Debounce Pending Batch",
+        "type": "line",
+        "format": "int",
+        "expressions": [
+          "meter_envoy_gw_cp_ins_reconcile_debounce_pending"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "meter_envoy_gw_cp_ins_reconcile_debounce_pending",
+          "op": "exists"
+        },
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "reconcile_debounce_delay_percentile",
+        "title": "Reconcile Debounce Delay Percentile",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "meter_envoy_gw_cp_ins_reconcile_debounce_delay_percentile"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "meter_envoy_gw_cp_ins_reconcile_debounce_delay_percentile",
+          "op": "exists"
+        },
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "wasm_cache_entries",
+        "title": "Wasm Cache Entries",
+        "type": "line",
+        "format": "int",
+        "expressions": [
+          "meter_envoy_gw_cp_ins_wasm_cache_entries"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "meter_envoy_gw_cp_ins_wasm_cache_entries",
+          "op": "exists"
+        },
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "wasm_remote_fetch_rate",
+        "title": "Wasm Remote Fetches/min",
+        "type": "line",
+        "unit": "ops/min",
+        "expressions": [
+          "meter_envoy_gw_cp_ins_wasm_remote_fetch_rate"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "meter_envoy_gw_cp_ins_wasm_remote_fetch_rate",
+          "op": "exists"
+        },
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "wasm_cache_lookup_rate",
+        "title": "Wasm Cache Lookups/min",
+        "type": "line",
+        "unit": "ops/min",
+        "expressions": [
+          "meter_envoy_gw_cp_ins_wasm_cache_lookup_rate"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "meter_envoy_gw_cp_ins_wasm_cache_lookup_rate",
+          "op": "exists"
+        },
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "cpu_usage",
+        "title": "Controller CPU Usage",
+        "type": "line",
+        "unit": "%",
+        "expressions": [
+          "meter_envoy_gw_cp_ins_cpu_usage"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "memory",
+        "title": "Controller Memory",
+        "type": "line",
+        "unit": "MB",
+        "expressions": [
+          "meter_envoy_gw_cp_ins_resident_memory/1024/1024",
+          "meter_envoy_gw_cp_ins_go_heap_inuse/1024/1024"
+        ],
+        "expressionLabels": [
+          "RSS",
+          "Go Heap Inuse"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "go_goroutines",
+        "title": "Goroutines",
+        "type": "line",
+        "format": "int",
+        "expressions": [
+          "meter_envoy_gw_cp_ins_go_goroutines"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "workqueue_depth",
+        "title": "Workqueue Depth",
+        "type": "line",
+        "format": "int",
+        "expressions": [
+          "meter_envoy_gw_cp_ins_workqueue_depth"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "k8s_client_latency_avg",
+        "title": "K8s API Client Avg Latency",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "meter_envoy_gw_cp_ins_k8s_client_latency_avg"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      }
+    ]
+  }
+}

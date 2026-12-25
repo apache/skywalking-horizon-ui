@@ -1,0 +1,238 @@
+{
+  "alias": "Envoy Gateway 컨트롤 플레인",
+  "group": "게이트웨이",
+  "slots": {
+    "services": "컨트롤 플레인",
+    "instances": "컨트롤러"
+  },
+  "layer-header": {
+    "columns": [
+      {
+        "label": "xDS 업데이트/초"
+      },
+      {
+        "label": "상태 업데이트/초"
+      },
+      {
+        "label": "Watchable/초"
+      },
+      {
+        "label": "워크큐 깊이"
+      }
+    ]
+  },
+  "dashboards": {
+    "service": [
+      {
+        "id": "xds_snapshot_create_rate",
+        "title": "xDS 스냅샷 생성/초"
+      },
+      {
+        "id": "xds_snapshot_update_rate",
+        "title": "xDS 스냅샷 업데이트/초"
+      },
+      {
+        "id": "watchable_subscribe_rate",
+        "title": "Watchable 구독 비율"
+      },
+      {
+        "id": "watchable_publish_rate",
+        "title": "Watchable 게시 비율"
+      },
+      {
+        "id": "watchable_subscribe_latency_percentile",
+        "title": "Watchable 구독 지연 시간 백분위"
+      },
+      {
+        "id": "status_update_rate",
+        "title": "CRD 상태 업데이트/초"
+      },
+      {
+        "id": "status_update_latency_percentile",
+        "title": "CRD 상태 업데이트 지연 시간 백분위"
+      },
+      {
+        "id": "resource_apply_rate",
+        "title": "관리되는 K8s 리소스 적용/초"
+      },
+      {
+        "id": "resource_apply_latency_percentile",
+        "title": "관리되는 K8s 리소스 적용 지연 시간 백분위"
+      },
+      {
+        "id": "xds_snapshot_publish_rate",
+        "title": "xDS 게시/초"
+      },
+      {
+        "id": "xds_nack_rate",
+        "title": "프록시 xDS NACK/분"
+      },
+      {
+        "id": "xds_endpoint_refresh_latency_percentile",
+        "title": "패스트 패스 엔드포인트 새로 고침 지연 시간 백분위"
+      },
+      {
+        "id": "xds_endpoint_refresh_skipped_rate",
+        "title": "패스트 패스 엔드포인트 새로 고침 건너뜀/분"
+      },
+      {
+        "id": "watchable_panics_rate",
+        "title": "복구된 Watchable Panic/분"
+      },
+      {
+        "id": "resource_delete_rate",
+        "title": "관리되는 K8s 리소스 삭제/초"
+      },
+      {
+        "id": "reconcile_debounce_pending",
+        "title": "조정 디바운스 대기 배치"
+      },
+      {
+        "id": "reconcile_debounce_delay_percentile",
+        "title": "조정 디바운스 지연 백분위"
+      },
+      {
+        "id": "wasm_cache_entries",
+        "title": "Wasm 캐시 항목"
+      },
+      {
+        "id": "wasm_remote_fetch_rate",
+        "title": "Wasm 원격 가져오기/분"
+      },
+      {
+        "id": "wasm_cache_lookup_rate",
+        "title": "Wasm 캐시 조회/분"
+      },
+      {
+        "id": "cpu_usage",
+        "title": "컨트롤러 CPU 사용률"
+      },
+      {
+        "id": "memory",
+        "title": "컨트롤러 메모리",
+        "expressionLabels": [
+          "RSS",
+          "Go 힙 사용량"
+        ]
+      },
+      {
+        "id": "go_goroutines",
+        "title": "Goroutines"
+      },
+      {
+        "id": "workqueue_depth",
+        "title": "워크큐 깊이"
+      },
+      {
+        "id": "k8s_client_latency_avg",
+        "title": "K8s API 클라이언트 평균 지연 시간"
+      }
+    ],
+    "instance": [
+      {
+        "id": "xds_snapshot_create_rate",
+        "title": "xDS 스냅샷 생성/초"
+      },
+      {
+        "id": "xds_snapshot_update_rate",
+        "title": "xDS 스냅샷 업데이트/초"
+      },
+      {
+        "id": "watchable_subscribe_rate",
+        "title": "Watchable 구독 비율"
+      },
+      {
+        "id": "watchable_publish_rate",
+        "title": "Watchable 게시 비율"
+      },
+      {
+        "id": "watchable_subscribe_latency_percentile",
+        "title": "Watchable 구독 지연 시간 백분위"
+      },
+      {
+        "id": "status_update_rate",
+        "title": "CRD 상태 업데이트/초"
+      },
+      {
+        "id": "status_update_latency_percentile",
+        "title": "CRD 상태 업데이트 지연 시간 백분위"
+      },
+      {
+        "id": "resource_apply_rate",
+        "title": "관리되는 K8s 리소스 적용/초"
+      },
+      {
+        "id": "resource_apply_latency_percentile",
+        "title": "관리되는 K8s 리소스 적용 지연 시간 백분위"
+      },
+      {
+        "id": "xds_snapshot_publish_rate",
+        "title": "xDS 게시/초"
+      },
+      {
+        "id": "xds_nack_rate",
+        "title": "프록시 xDS NACK/분"
+      },
+      {
+        "id": "xds_endpoint_refresh_latency_percentile",
+        "title": "패스트 패스 엔드포인트 새로 고침 지연 시간 백분위"
+      },
+      {
+        "id": "xds_endpoint_refresh_skipped_rate",
+        "title": "패스트 패스 엔드포인트 새로 고침 건너뜀/분"
+      },
+      {
+        "id": "watchable_panics_rate",
+        "title": "복구된 Watchable Panic/분"
+      },
+      {
+        "id": "resource_delete_rate",
+        "title": "관리되는 K8s 리소스 삭제/초"
+      },
+      {
+        "id": "reconcile_debounce_pending",
+        "title": "조정 디바운스 대기 배치"
+      },
+      {
+        "id": "reconcile_debounce_delay_percentile",
+        "title": "조정 디바운스 지연 백분위"
+      },
+      {
+        "id": "wasm_cache_entries",
+        "title": "Wasm 캐시 항목"
+      },
+      {
+        "id": "wasm_remote_fetch_rate",
+        "title": "Wasm 원격 가져오기/분"
+      },
+      {
+        "id": "wasm_cache_lookup_rate",
+        "title": "Wasm 캐시 조회/분"
+      },
+      {
+        "id": "cpu_usage",
+        "title": "컨트롤러 CPU 사용률"
+      },
+      {
+        "id": "memory",
+        "title": "컨트롤러 메모리",
+        "expressionLabels": [
+          "RSS",
+          "Go 힙 사용량"
+        ]
+      },
+      {
+        "id": "go_goroutines",
+        "title": "Goroutines"
+      },
+      {
+        "id": "workqueue_depth",
+        "title": "워크큐 깊이"
+      },
+      {
+        "id": "k8s_client_latency_avg",
+        "title": "K8s API 클라이언트 평균 지연 시간"
+      }
+    ]
+  }
+}

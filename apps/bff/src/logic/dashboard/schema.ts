@@ -67,7 +67,7 @@ const leafWidgetSchema = z.object({
   rowSpan: z.number().int().min(1).max(64).optional(),
   // Card value formatting + enum maps. The resolver gates colored status
   // chips on format:'enum' + valueColors, so both must survive validation.
-  format: z.enum(['int', 'decimal', 'compact', 'duration', 'enum']).optional(),
+  format: z.enum(['int', 'decimal', 'compact', 'duration', 'elapsed', 'enum']).optional(),
   valueMap: valueTextSchema.optional(),
   valueColors: valueTextSchema.optional(),
   labelTopN: z.number().int().min(1).max(50).optional(),

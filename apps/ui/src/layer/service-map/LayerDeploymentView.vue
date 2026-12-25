@@ -204,11 +204,13 @@ function nodeVal(n: DeploymentNode, def: DeploymentMetricDef | null): number | n
   return def ? (n.metrics?.[def.id] ?? null) : null;
 }
 // Format a node/edge metric value honoring the def's `format`. `compact` keeps
-// it tight for the node hex (`5m`); the full form ("5m 20s ago") is for the
-// popover + edge panel. A `duration` value self-describes, so no unit suffix.
+// it tight for the node hex (`5m`); the full form (`5m 20s ago` or `5m 20s`) is
+// for the popover + edge panel. `duration` and `elapsed` self-describe, so no
+// unit suffix is appended.
 function fmtVal(v: number | null, unit?: string, format?: DeploymentMetricDef['format'], compact = false): string {
   if (v === null) return '—';
   if (format === 'duration') return compact ? formatDuration(v, true) : `${formatDuration(v)} ago`;
+  if (format === 'elapsed') return formatDuration(v, compact);
   const body = format ? fmtMetricAs(v, format) : fmtMetric(v);
   return unit ? `${body}${unit === '%' ? '' : ' '}${unit}` : body;
 }

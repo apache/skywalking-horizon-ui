@@ -1,0 +1,238 @@
+{
+  "alias": "Plano de control de Envoy Gateway",
+  "group": "Gateways",
+  "slots": {
+    "services": "Planos de control",
+    "instances": "Controladores"
+  },
+  "layer-header": {
+    "columns": [
+      {
+        "label": "Actualizaciones xDS/s"
+      },
+      {
+        "label": "Actualizaciones de estado/s"
+      },
+      {
+        "label": "Watchable/s"
+      },
+      {
+        "label": "Profundidad de workqueue"
+      }
+    ]
+  },
+  "dashboards": {
+    "service": [
+      {
+        "id": "xds_snapshot_create_rate",
+        "title": "Creaciones de snapshots xDS/s"
+      },
+      {
+        "id": "xds_snapshot_update_rate",
+        "title": "Actualizaciones de snapshots xDS/s"
+      },
+      {
+        "id": "watchable_subscribe_rate",
+        "title": "Tasa de suscripción Watchable"
+      },
+      {
+        "id": "watchable_publish_rate",
+        "title": "Tasa de publicación Watchable"
+      },
+      {
+        "id": "watchable_subscribe_latency_percentile",
+        "title": "Percentil de latencia de suscripción Watchable"
+      },
+      {
+        "id": "status_update_rate",
+        "title": "Actualizaciones de estado de CRD/s"
+      },
+      {
+        "id": "status_update_latency_percentile",
+        "title": "Percentil de latencia de actualización de estado de CRD"
+      },
+      {
+        "id": "resource_apply_rate",
+        "title": "Aplicaciones de recursos K8s gestionados/s"
+      },
+      {
+        "id": "resource_apply_latency_percentile",
+        "title": "Percentil de latencia de aplicación de recursos K8s gestionados"
+      },
+      {
+        "id": "xds_snapshot_publish_rate",
+        "title": "Publicaciones xDS/s"
+      },
+      {
+        "id": "xds_nack_rate",
+        "title": "NACK xDS de proxy/min"
+      },
+      {
+        "id": "xds_endpoint_refresh_latency_percentile",
+        "title": "Percentil de latencia de actualización rápida de endpoints"
+      },
+      {
+        "id": "xds_endpoint_refresh_skipped_rate",
+        "title": "Omitidos en actualización rápida de endpoints/min"
+      },
+      {
+        "id": "watchable_panics_rate",
+        "title": "Panics recuperados en Watchable/min"
+      },
+      {
+        "id": "resource_delete_rate",
+        "title": "Eliminaciones de recursos K8s gestionados/s"
+      },
+      {
+        "id": "reconcile_debounce_pending",
+        "title": "Lote pendiente de debounce de reconciliación"
+      },
+      {
+        "id": "reconcile_debounce_delay_percentile",
+        "title": "Percentil de retardo de debounce de reconciliación"
+      },
+      {
+        "id": "wasm_cache_entries",
+        "title": "Entradas de caché Wasm"
+      },
+      {
+        "id": "wasm_remote_fetch_rate",
+        "title": "Descargas remotas de Wasm/min"
+      },
+      {
+        "id": "wasm_cache_lookup_rate",
+        "title": "Consultas de caché Wasm/min"
+      },
+      {
+        "id": "cpu_usage",
+        "title": "Uso de CPU del controlador"
+      },
+      {
+        "id": "memory",
+        "title": "Memoria del controlador",
+        "expressionLabels": [
+          "RSS",
+          "Go Heap en uso"
+        ]
+      },
+      {
+        "id": "go_goroutines",
+        "title": "Goroutines"
+      },
+      {
+        "id": "workqueue_depth",
+        "title": "Profundidad de workqueue"
+      },
+      {
+        "id": "k8s_client_latency_avg",
+        "title": "Latencia media del cliente API K8s"
+      }
+    ],
+    "instance": [
+      {
+        "id": "xds_snapshot_create_rate",
+        "title": "Creaciones de snapshots xDS/s"
+      },
+      {
+        "id": "xds_snapshot_update_rate",
+        "title": "Actualizaciones de snapshots xDS/s"
+      },
+      {
+        "id": "watchable_subscribe_rate",
+        "title": "Tasa de suscripción Watchable"
+      },
+      {
+        "id": "watchable_publish_rate",
+        "title": "Tasa de publicación Watchable"
+      },
+      {
+        "id": "watchable_subscribe_latency_percentile",
+        "title": "Percentil de latencia de suscripción Watchable"
+      },
+      {
+        "id": "status_update_rate",
+        "title": "Actualizaciones de estado de CRD/s"
+      },
+      {
+        "id": "status_update_latency_percentile",
+        "title": "Percentil de latencia de actualización de estado de CRD"
+      },
+      {
+        "id": "resource_apply_rate",
+        "title": "Aplicaciones de recursos K8s gestionados/s"
+      },
+      {
+        "id": "resource_apply_latency_percentile",
+        "title": "Percentil de latencia de aplicación de recursos K8s gestionados"
+      },
+      {
+        "id": "xds_snapshot_publish_rate",
+        "title": "Publicaciones xDS/s"
+      },
+      {
+        "id": "xds_nack_rate",
+        "title": "NACK xDS de proxy/min"
+      },
+      {
+        "id": "xds_endpoint_refresh_latency_percentile",
+        "title": "Percentil de latencia de actualización rápida de endpoints"
+      },
+      {
+        "id": "xds_endpoint_refresh_skipped_rate",
+        "title": "Omitidos en actualización rápida de endpoints/min"
+      },
+      {
+        "id": "watchable_panics_rate",
+        "title": "Panics recuperados en Watchable/min"
+      },
+      {
+        "id": "resource_delete_rate",
+        "title": "Eliminaciones de recursos K8s gestionados/s"
+      },
+      {
+        "id": "reconcile_debounce_pending",
+        "title": "Lote pendiente de debounce de reconciliación"
+      },
+      {
+        "id": "reconcile_debounce_delay_percentile",
+        "title": "Percentil de retardo de debounce de reconciliación"
+      },
+      {
+        "id": "wasm_cache_entries",
+        "title": "Entradas de caché Wasm"
+      },
+      {
+        "id": "wasm_remote_fetch_rate",
+        "title": "Descargas remotas de Wasm/min"
+      },
+      {
+        "id": "wasm_cache_lookup_rate",
+        "title": "Consultas de caché Wasm/min"
+      },
+      {
+        "id": "cpu_usage",
+        "title": "Uso de CPU del controlador"
+      },
+      {
+        "id": "memory",
+        "title": "Memoria del controlador",
+        "expressionLabels": [
+          "RSS",
+          "Go Heap en uso"
+        ]
+      },
+      {
+        "id": "go_goroutines",
+        "title": "Goroutines"
+      },
+      {
+        "id": "workqueue_depth",
+        "title": "Profundidad de workqueue"
+      },
+      {
+        "id": "k8s_client_latency_avg",
+        "title": "Latencia media del cliente API K8s"
+      }
+    ]
+  }
+}

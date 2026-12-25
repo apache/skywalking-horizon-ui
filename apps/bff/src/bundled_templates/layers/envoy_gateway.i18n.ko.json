@@ -1,0 +1,281 @@
+{
+  "alias": "Envoy Gateway",
+  "group": "게이트웨이",
+  "slots": {
+    "services": "게이트웨이",
+    "instances": "프록시",
+    "endpoints": "클러스터"
+  },
+  "layer-header": {
+    "columns": [
+      {
+        "label": "RPS"
+      },
+      {
+        "label": "평균 지연 시간"
+      },
+      {
+        "label": "5xx/s"
+      },
+      {
+        "label": "xDS 상태"
+      }
+    ]
+  },
+  "dashboards": {
+    "service": [
+      {
+        "id": "live_proxies",
+        "title": "활성 프록시",
+        "tip": "server_live 지표가 1인 Envoy 프록시 Pod 수."
+      },
+      {
+        "id": "xds_connected",
+        "title": "xDS 연결됨",
+        "tip": "모든 Envoy 프록시 Pod가 컨트롤 플레인과 활성 xDS 스트림을 유지하는지 여부.",
+        "valueMap": {
+          "1": "연결됨",
+          "0": "연결 끊김"
+        }
+      },
+      {
+        "id": "warming_clusters",
+        "title": "워밍업 중인 클러스터",
+        "tip": "현재 워밍업 중이며 아직 트래픽을 처리할 수 없는 클러스터."
+      },
+      {
+        "id": "tls_cert_expiry",
+        "title": "TLS 인증서 최소 잔여일",
+        "tip": "가장 먼저 만료되는 Envoy TLS 인증서까지 남은 일수."
+      },
+      {
+        "id": "downstream_http_rps",
+        "title": "다운스트림 HTTP RPS"
+      },
+      {
+        "id": "downstream_http_status_rps",
+        "title": "다운스트림 상태 RPS"
+      },
+      {
+        "id": "downstream_http_latency_avg",
+        "title": "다운스트림 평균 지연 시간"
+      },
+      {
+        "id": "downstream_http_latency_percentile",
+        "title": "다운스트림 지연 시간 백분위"
+      },
+      {
+        "id": "downstream_cx_active",
+        "title": "활성 다운스트림 연결",
+        "expressionLabels": [
+          "HTTP",
+          "리스너 전체"
+        ]
+      },
+      {
+        "id": "downstream_http_bandwidth",
+        "title": "다운스트림 HTTP 대역폭",
+        "expressionLabels": [
+          "RX",
+          "TX"
+        ]
+      },
+      {
+        "id": "upstream_rq_rps",
+        "title": "업스트림 RPS"
+      },
+      {
+        "id": "upstream_rq_status_rps",
+        "title": "업스트림 상태 RPS"
+      },
+      {
+        "id": "upstream_latency_percentile",
+        "title": "업스트림 지연 시간 백분위"
+      },
+      {
+        "id": "upstream_cx_active",
+        "title": "활성 업스트림 연결"
+      },
+      {
+        "id": "upstream_resilience",
+        "title": "업스트림 재시도 / 타임아웃 / 연결 실패",
+        "expressionLabels": [
+          "재시도",
+          "타임아웃",
+          "연결 실패"
+        ]
+      },
+      {
+        "id": "ratelimit_limited_rate",
+        "title": "속도 제한된 요청"
+      },
+      {
+        "id": "xds_update_rejected_rate",
+        "title": "거부된 xDS 업데이트",
+        "tip": "Envoy 프록시가 분당 거부한 CDS 및 LDS 업데이트 수."
+      },
+      {
+        "id": "downstream_tcp_cx_rate",
+        "title": "다운스트림 TCP 연결/초"
+      },
+      {
+        "id": "downstream_tcp_bandwidth",
+        "title": "다운스트림 TCP 대역폭",
+        "expressionLabels": [
+          "RX",
+          "TX"
+        ]
+      }
+    ],
+    "instance": [
+      {
+        "id": "server_live",
+        "title": "서버 상태",
+        "valueMap": {
+          "1": "활성",
+          "0": "중단"
+        }
+      },
+      {
+        "id": "xds_connected",
+        "title": "xDS 연결됨",
+        "valueMap": {
+          "1": "연결됨",
+          "0": "연결 끊김"
+        }
+      },
+      {
+        "id": "server_uptime",
+        "title": "가동 시간"
+      },
+      {
+        "id": "worker_threads",
+        "title": "워커 스레드"
+      },
+      {
+        "id": "warming_clusters",
+        "title": "워밍업 중인 클러스터"
+      },
+      {
+        "id": "tls_cert_expiry",
+        "title": "TLS 인증서 최소 잔여일"
+      },
+      {
+        "id": "downstream_http_rps",
+        "title": "다운스트림 HTTP RPS"
+      },
+      {
+        "id": "downstream_http_status_rps",
+        "title": "다운스트림 상태 RPS"
+      },
+      {
+        "id": "downstream_http_latency_avg",
+        "title": "다운스트림 평균 지연 시간"
+      },
+      {
+        "id": "downstream_http_latency_percentile",
+        "title": "다운스트림 지연 시간 백분위"
+      },
+      {
+        "id": "downstream_cx_active",
+        "title": "활성 다운스트림 연결",
+        "expressionLabels": [
+          "HTTP",
+          "리스너 전체"
+        ]
+      },
+      {
+        "id": "downstream_http_bandwidth",
+        "title": "다운스트림 HTTP 대역폭",
+        "expressionLabels": [
+          "RX",
+          "TX"
+        ]
+      },
+      {
+        "id": "upstream_rq_rps",
+        "title": "업스트림 RPS"
+      },
+      {
+        "id": "upstream_latency_percentile",
+        "title": "업스트림 지연 시간 백분위"
+      },
+      {
+        "id": "upstream_resilience",
+        "title": "업스트림 재시도 / 타임아웃 / 연결 실패",
+        "expressionLabels": [
+          "재시도",
+          "타임아웃",
+          "연결 실패"
+        ]
+      },
+      {
+        "id": "memory",
+        "title": "Envoy 메모리",
+        "expressionLabels": [
+          "할당됨",
+          "힙 크기"
+        ]
+      }
+    ],
+    "endpoint": [
+      {
+        "id": "membership_total",
+        "title": "전체 엔드포인트"
+      },
+      {
+        "id": "membership_healthy",
+        "title": "정상 엔드포인트"
+      },
+      {
+        "id": "membership_degraded",
+        "title": "성능 저하 엔드포인트"
+      },
+      {
+        "id": "outlier_ejections_active",
+        "title": "활성 이상치 제외"
+      },
+      {
+        "id": "upstream_rq_rps",
+        "title": "클러스터 RPS"
+      },
+      {
+        "id": "upstream_rq_status_rps",
+        "title": "클러스터 상태 RPS"
+      },
+      {
+        "id": "upstream_latency_avg",
+        "title": "클러스터 평균 지연 시간"
+      },
+      {
+        "id": "upstream_latency_percentile",
+        "title": "클러스터 지연 시간 백분위"
+      },
+      {
+        "id": "upstream_cx_active",
+        "title": "활성 연결"
+      },
+      {
+        "id": "upstream_bandwidth",
+        "title": "클러스터 대역폭",
+        "expressionLabels": [
+          "RX",
+          "TX"
+        ]
+      },
+      {
+        "id": "upstream_retries_timeouts",
+        "title": "재시도 및 타임아웃",
+        "expressionLabels": [
+          "재시도",
+          "타임아웃"
+        ]
+      },
+      {
+        "id": "circuit_breaker_overflow_rate",
+        "title": "서킷 브레이커 오버플로",
+        "tip": "분당 연결 및 대기 요청 서킷 브레이커 오버플로 횟수."
+      }
+    ]
+  }
+}
