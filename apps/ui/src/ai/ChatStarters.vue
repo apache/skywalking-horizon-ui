@@ -72,6 +72,15 @@ function ask(): void {
   close();
 }
 
+function onKeydown(e: KeyboardEvent): void {
+  // Enter belongs to the IME while it composes (see TagInput for keyCode 229).
+  if (e.isComposing || e.keyCode === 229) return;
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    ask();
+  }
+}
+
 // Focus the first field the instant the panel opens, so a parameterized starter
 // is one click + type + Enter away.
 watch(activeIdx, (v) => {
@@ -105,7 +114,7 @@ watch(activeIdx, (v) => {
             class="stx__input"
             type="text"
             :placeholder="t('Type a name — the assistant will find it')"
-            @keydown.enter.prevent="ask"
+            @keydown="onKeydown"
           />
         </label>
       </div>
