@@ -101,6 +101,10 @@
         "title": "MCP 오류 RPM"
       },
       {
+        "id": "mcp_failed",
+        "title": "MCP 도구 호출 실패 RPM"
+      },
+      {
         "id": "mcp_method",
         "title": "메서드별 MCP"
       },

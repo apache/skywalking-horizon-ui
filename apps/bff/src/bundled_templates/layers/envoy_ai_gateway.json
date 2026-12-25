@@ -258,6 +258,17 @@
         "rowSpan": 2
       },
       {
+        "id": "mcp_failed",
+        "title": "MCP Tool Failure RPM",
+        "type": "line",
+        "expressions": [
+          "meter_envoy_ai_gw_mcp_failed_cpm"
+        ],
+        "visibleWhen": { "kind": "mqe", "expression": "meter_envoy_ai_gw_mcp_failed_cpm", "op": "exists" },
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
         "id": "mcp_method",
         "title": "MCP by Method",
         "type": "line",

@@ -105,6 +105,10 @@
         "title": "MCP 错误 RPM"
       },
       {
+        "id": "mcp_failed",
+        "title": "MCP 工具调用失败 RPM"
+      },
+      {
         "id": "mcp_method",
         "title": "按方法的 MCP"
       },

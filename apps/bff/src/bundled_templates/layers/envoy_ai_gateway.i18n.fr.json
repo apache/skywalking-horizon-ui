@@ -101,6 +101,10 @@
         "title": "RPM erreurs MCP"
       },
       {
+        "id": "mcp_failed",
+        "title": "RPM des échecs d'appels d'outils MCP"
+      },
+      {
         "id": "mcp_method",
         "title": "MCP par méthode"
       },

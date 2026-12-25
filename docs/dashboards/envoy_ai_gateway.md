@@ -84,7 +84,9 @@ The primary drill-down for one selected Agent Router. Beyond the headline reques
 
 - **MCP Avg Latency** — average MCP request latency in ms (`meter_envoy_ai_gw_mcp_request_latency_avg`).
 
-- **MCP Error RPM** — MCP errors per minute (`meter_envoy_ai_gw_mcp_error_cpm`).
+- **MCP Error RPM** — MCP protocol or system errors per minute (`meter_envoy_ai_gw_mcp_error_cpm`).
+
+- **MCP Tool Failure RPM** — MCP tool calls per minute that returned a result with `isError: true` (`meter_envoy_ai_gw_mcp_failed_cpm`), shown separately from protocol or system errors. This widget stays hidden until the gateway reports the new metric, including when an older OAP reports other MCP metrics but not tool failures.
 
 - **MCP by Method** — MCP requests per minute split per `mcp_method_name` (`meter_envoy_ai_gw_mcp_method_cpm`).
 
@@ -116,7 +118,7 @@ The ENVOY_AI_GATEWAY dashboard is a pure consumer of what OAP reports — it inv
 
 - **Per-provider and per-model metrics** — the `meter_envoy_ai_gw_provider_*` and `meter_envoy_ai_gw_model_*` families, labelled by `gen_ai_provider_name` and `gen_ai_response_model`, for the provider and model breakdown widgets.
 
-- **MCP metrics** — the `meter_envoy_ai_gw_mcp_*` family (request, latency, error, per-method, per-backend), reported only when the gateway serves Model Context Protocol traffic; the MCP widgets stay hidden until these arrive.
+- **MCP metrics** — the `meter_envoy_ai_gw_mcp_*` family (request, latency, error, tool failure, per-method, per-backend), reported only when the gateway serves Model Context Protocol traffic; the MCP widgets stay hidden until these arrive.
 
 - **Node (instance) metrics** — the `meter_envoy_ai_gw_instance_*` family for the per-node widgets (request load, latency, tokens, percentile, TTFT, TPOT).
 

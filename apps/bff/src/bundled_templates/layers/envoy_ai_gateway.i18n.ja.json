@@ -101,6 +101,10 @@
         "title": "MCP エラー RPM"
       },
       {
+        "id": "mcp_failed",
+        "title": "MCP ツール呼び出し失敗 RPM"
+      },
+      {
         "id": "mcp_method",
         "title": "メソッド別 MCP"
       },
