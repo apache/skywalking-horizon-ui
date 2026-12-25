@@ -25,7 +25,11 @@
     "service": [
       {
         "id": "cpm",
-        "title": "请求 RPM"
+        "title": "请求 RPM",
+        "expressionLabels": [
+          "总数",
+          "失败"
+        ]
       },
       {
         "id": "latency_avg",
@@ -92,6 +96,30 @@
         "title": "按 Model 的 TPOT"
       },
       {
+        "id": "backend_cpm",
+        "title": "按后端的 RPM"
+      },
+      {
+        "id": "backend_failed",
+        "title": "按后端的失败 RPM"
+      },
+      {
+        "id": "backend_tokens",
+        "title": "按后端的 Token"
+      },
+      {
+        "id": "backend_latency",
+        "title": "按后端的延迟平均"
+      },
+      {
+        "id": "backend_ttft",
+        "title": "按后端的 TTFT"
+      },
+      {
+        "id": "backend_tpot",
+        "title": "按后端的 TPOT"
+      },
+      {
         "id": "mcp_cpm",
         "title": "MCP RPM",
         "tip": "Model Context Protocol — 使用时显示。"
@@ -120,7 +148,11 @@
     "instance": [
       {
         "id": "cpm",
-        "title": "请求 RPM"
+        "title": "请求 RPM",
+        "expressionLabels": [
+          "总数",
+          "失败"
+        ]
       },
       {
         "id": "latency_avg",
