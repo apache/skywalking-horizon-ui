@@ -179,7 +179,8 @@
 #             mesh_dp instance dashboard, which is the first bundled template
 #             in the suite to declare `card` widgets — plus the Zipkin trace
 #             page, which the MESH template sources its traces from, and the
-#             Pod Logs tab, following a bookinfo container as it writes. The
+#             Pod Logs tab, following a bookinfo container as it writes and
+#             listing a Pod once although rover reports it too. The
 #             profiling pages are covered only as far as MOUNTING: no process
 #             is asserted and no task is run, so the profiling components
 #             stay untested for now
