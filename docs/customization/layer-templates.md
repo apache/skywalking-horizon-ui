@@ -631,7 +631,7 @@ It does **not** overwrite a template that already exists on OAP. So when you upg
 To adopt a new bundled default on an existing layer, publish it from the admin:
 
 - the **Diverged** filter narrows the picker to the affected layers;
-- **Reset to ▾ → Bundled** loads the shipped default into the editor, then **Check diff & push** publishes it to OAP; or
+- **Reset to ▾ → Bundled** loads the shipped default into the editor, **Save (local)** keeps it as your draft, then **Check diff & push** publishes it to OAP; or
 - review the *remote → bundled* diff first and keep any of your own changes before pushing.
 
 This is why a freshly shipped capability can read **diverged / off** until you push it: the new config is bundled, but your OAP copy stays the source of truth and only changes when you publish. (New layers absent from OAP are the one case that goes live automatically, via the boot-time seed above.)

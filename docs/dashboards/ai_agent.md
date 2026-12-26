@@ -107,7 +107,7 @@ Each MCP tool of an agent is one entity, named `<server>/<tool>`: the server the
 
 ## Upgrading
 
-Horizon seeds a bundled template into OAP only when OAP holds no template of that name, and never rewrites a stored one. An OAP that already holds an earlier AI Agents template, one with the Conversations tab only, keeps it after an upgrade. To adopt the metric dashboards and the MCP tools tab, open **Dashboard setup → Layer dashboards → AI Agents**, choose **Reset to → Bundled**, review **Check diff & push**, and re-apply any customisation the diff shows, such as renamed slots, before pushing.
+Horizon seeds a bundled template into OAP only when OAP holds no template of that name, and never rewrites a stored one. An OAP that already holds an earlier AI Agents template, one with the Conversations tab only, keeps it after an upgrade. To adopt the metric dashboards and the MCP tools tab, open **Dashboard setup → Layer dashboards → AI Agents**, choose **Reset to → Bundled**, then **Save (local)**, and open **Check diff & push**. Re-apply and save any customisation the diff shows, such as renamed slots, before pushing.
 
 ## Bundled template
 
