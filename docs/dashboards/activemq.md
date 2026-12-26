@@ -28,9 +28,9 @@ This page is the **operator reference** for the bundled ACTIVEMQ dashboard: what
 
 Before opening a cluster, the layer landing page lists every ActiveMQ cluster with four sortable columns, sorted by **Enqueue/s** by default:
 
-- **Enqueue/s** — messages enqueued per second across the cluster (`meter_activemq_cluster_enqueue_rate`).
+- **Enqueue/s** — messages enqueued per second across the cluster (`aggregate_labels(meter_activemq_cluster_enqueue_rate_by_instance, sum)`).
 
-- **Dequeue/s** — messages dequeued per second across the cluster (`meter_activemq_cluster_dequeue_rate`).
+- **Dequeue/s** — messages dequeued per second across the cluster (`aggregate_labels(meter_activemq_cluster_dequeue_rate_by_instance, sum)`).
 
 - **System Load** — the cluster's average system load (`meter_activemq_cluster_system_load_average/10000`).
 
@@ -48,9 +48,9 @@ The primary drill-down for one selected ActiveMQ cluster, mixing throughput, mes
 
 - **Heap Max (MB)** — the configured maximum heap across the cluster, summed and shown as the latest value in MB (`latest(aggregate_labels(meter_activemq_cluster_heap_memory_usage_max,sum))/1024/1024`).
 
-- **Enqueue / Dequeue / Dispatch /s** — the three core message rates on one chart: messages enqueued, dequeued, and dispatched per second (`meter_activemq_cluster_enqueue_rate`, `meter_activemq_cluster_dequeue_rate`, `meter_activemq_cluster_dispatch_rate`).
+- **Enqueue / Dequeue / Dispatch /s** — the three core message rates on one chart: messages enqueued, dequeued, and dispatched per second (`aggregate_labels(meter_activemq_cluster_enqueue_rate_by_instance, sum)`, `aggregate_labels(meter_activemq_cluster_dequeue_rate_by_instance, sum)`, `aggregate_labels(meter_activemq_cluster_dispatch_rate_by_instance, sum)`).
 
-- **Expired /s** — messages that expired before delivery, per second (`meter_activemq_cluster_expired_rate`).
+- **Expired /s** — messages that expired before delivery, per second (`aggregate_labels(meter_activemq_cluster_expired_rate_by_instance, sum)`).
 
 - **Enqueue Time** — average and maximum time a message spends being enqueued, in seconds (`meter_activemq_cluster_average_enqueue_time/1000`, `meter_activemq_cluster_max_enqueue_time/1000`).
 

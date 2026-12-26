@@ -23,13 +23,13 @@
       {
         "metric": "enqueue",
         "label": "Enqueue/s",
-        "mqe": "meter_activemq_cluster_enqueue_rate",
+        "mqe": "aggregate_labels(meter_activemq_cluster_enqueue_rate_by_instance,sum)",
         "aggregation": "avg"
       },
       {
         "metric": "dequeue",
         "label": "Dequeue/s",
-        "mqe": "meter_activemq_cluster_dequeue_rate",
+        "mqe": "aggregate_labels(meter_activemq_cluster_dequeue_rate_by_instance,sum)",
         "aggregation": "avg"
       },
       {
@@ -95,9 +95,9 @@
         "title": "Enqueue / Dequeue / Dispatch /s",
         "type": "line",
         "expressions": [
-          "meter_activemq_cluster_enqueue_rate",
-          "meter_activemq_cluster_dequeue_rate",
-          "meter_activemq_cluster_dispatch_rate"
+          "aggregate_labels(meter_activemq_cluster_enqueue_rate_by_instance,sum)",
+          "aggregate_labels(meter_activemq_cluster_dequeue_rate_by_instance,sum)",
+          "aggregate_labels(meter_activemq_cluster_dispatch_rate_by_instance,sum)"
         ],
         "expressionLabels": [
           "enqueue",
@@ -112,7 +112,7 @@
         "title": "Expired /s",
         "type": "line",
         "expressions": [
-          "meter_activemq_cluster_expired_rate"
+          "aggregate_labels(meter_activemq_cluster_expired_rate_by_instance,sum)"
         ],
         "span": 6,
         "rowSpan": 2

@@ -38,11 +38,11 @@ The dashboard for one selected Satellite collector. Every widget is a time-serie
 
 - **Queue Used** — how much of the internal buffering queue is currently occupied. Watch this against the collector's queue capacity — a queue that stays near full means Satellite is backing up and is at risk of dropping events (`satellite_service_queue_used_count`).
 
-- **Receive Events** — events received from upstream agents per minute, the inbound rate into the collector (`satellite_service_receive_event_count`).
+- **Receive Events** — events received from upstream agents per minute, the inbound rate into the collector (`aggregate_labels(satellite_service_receive_event_count, sum(pipe,status))`).
 
-- **Fetch Events** — events fetched into the pipeline per minute, the rate at which buffered data is pulled forward for processing (`satellite_service_fetch_event_count`).
+- **Fetch Events** — events fetched into the pipeline per minute, the rate at which buffered data is pulled forward for processing (`aggregate_labels(satellite_service_fetch_event_count, sum(pipe,status))`).
 
-- **Queue Input / Output** — two series on one chart that show whether the queue is keeping pace: **input** is events written into the queue per minute (`satellite_service_queue_input_count`) and **output** is events sent on to OAP per minute (`satellite_service_send_event_count`). When output tracks input the collector is draining as fast as it fills; a persistent gap is the same backlog signal as a full **Queue Used**.
+- **Queue Input / Output** — two series on one chart that show whether the queue is keeping pace: **input** is events written into the queue per minute (`aggregate_labels(satellite_service_queue_input_count, sum(pipe,status))`) and **output** is events sent on to OAP per minute (`aggregate_labels(satellite_service_send_event_count, sum(pipe,status))`). When output tracks input the collector is draining as fast as it fills; a persistent gap is the same backlog signal as a full **Queue Used**.
 
 ## Requirements
 

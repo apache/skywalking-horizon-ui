@@ -215,7 +215,7 @@
     },
     "ACTIVEMQ": {
       "color": "#78bc1b",
-      "metric":  { "mqe": "meter_activemq_cluster_enqueue_rate", "label": "Enqueue/s", "unit": "msg/s" }
+      "metric":  { "mqe": "aggregate_labels(meter_activemq_cluster_enqueue_rate_by_instance,sum)", "label": "Enqueue/s", "unit": "msg/s" }
     },
     "BOOKKEEPER": {
       "color": "#188fff",
