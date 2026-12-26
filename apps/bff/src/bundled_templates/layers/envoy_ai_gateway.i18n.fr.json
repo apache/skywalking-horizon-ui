@@ -21,7 +21,11 @@
     "service": [
       {
         "id": "cpm",
-        "title": "RPM des requêtes"
+        "title": "RPM des requêtes",
+        "expressionLabels": [
+          "total",
+          "en échec"
+        ]
       },
       {
         "id": "latency_avg",
@@ -88,6 +92,30 @@
         "title": "TPOT par modèle"
       },
       {
+        "id": "backend_cpm",
+        "title": "RPM par backend"
+      },
+      {
+        "id": "backend_failed",
+        "title": "RPM en échec par backend"
+      },
+      {
+        "id": "backend_tokens",
+        "title": "Tokens par backend"
+      },
+      {
+        "id": "backend_latency",
+        "title": "Latence moyenne par backend"
+      },
+      {
+        "id": "backend_ttft",
+        "title": "TTFT par backend"
+      },
+      {
+        "id": "backend_tpot",
+        "title": "TPOT par backend"
+      },
+      {
         "id": "mcp_cpm",
         "title": "RPM MCP",
         "tip": "Model Context Protocol — lorsqu'il est utilisé."
@@ -101,6 +129,10 @@
         "title": "RPM erreurs MCP"
       },
       {
+        "id": "mcp_failed",
+        "title": "RPM des échecs d'appels d'outils MCP"
+      },
+      {
         "id": "mcp_method",
         "title": "MCP par méthode"
       },
@@ -112,7 +144,11 @@
     "instance": [
       {
         "id": "cpm",
-        "title": "RPM des requêtes"
+        "title": "RPM des requêtes",
+        "expressionLabels": [
+          "total",
+          "en échec"
+        ]
       },
       {
         "id": "latency_avg",

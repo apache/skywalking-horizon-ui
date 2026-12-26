@@ -171,7 +171,7 @@
     },
     "ENVOY_AI_GATEWAY": {
       "color": "#ac6dcc",
-      "metric":  { "mqe": "meter_envoy_ai_gw_input_token_rate + meter_envoy_ai_gw_output_token_rate", "label": "Tokens/min", "unit": "tok/min" }
+      "metric":  { "mqe": "aggregate_labels(meter_envoy_ai_gw_input_token_rate_by_instance,sum) + aggregate_labels(meter_envoy_ai_gw_output_token_rate_by_instance,sum)", "label": "Tokens/min", "unit": "tok/min" }
     },
 
     "MYSQL": {

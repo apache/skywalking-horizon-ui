@@ -21,7 +21,11 @@
     "service": [
       {
         "id": "cpm",
-        "title": "요청 RPM"
+        "title": "요청 RPM",
+        "expressionLabels": [
+          "전체",
+          "실패"
+        ]
       },
       {
         "id": "latency_avg",
@@ -88,6 +92,30 @@
         "title": "모델별 TPOT"
       },
       {
+        "id": "backend_cpm",
+        "title": "백엔드별 RPM"
+      },
+      {
+        "id": "backend_failed",
+        "title": "백엔드별 실패 RPM"
+      },
+      {
+        "id": "backend_tokens",
+        "title": "백엔드별 토큰"
+      },
+      {
+        "id": "backend_latency",
+        "title": "백엔드별 평균 지연 시간"
+      },
+      {
+        "id": "backend_ttft",
+        "title": "백엔드별 TTFT"
+      },
+      {
+        "id": "backend_tpot",
+        "title": "백엔드별 TPOT"
+      },
+      {
         "id": "mcp_cpm",
         "title": "MCP RPM",
         "tip": "Model Context Protocol — 사용 시."
@@ -101,6 +129,10 @@
         "title": "MCP 오류 RPM"
       },
       {
+        "id": "mcp_failed",
+        "title": "MCP 도구 호출 실패 RPM"
+      },
+      {
         "id": "mcp_method",
         "title": "메서드별 MCP"
       },
@@ -112,7 +144,11 @@
     "instance": [
       {
         "id": "cpm",
-        "title": "요청 RPM"
+        "title": "요청 RPM",
+        "expressionLabels": [
+          "전체",
+          "실패"
+        ]
       },
       {
         "id": "latency_avg",
