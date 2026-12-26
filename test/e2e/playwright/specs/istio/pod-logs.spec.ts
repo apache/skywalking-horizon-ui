@@ -34,17 +34,19 @@ test('the Pod Logs tab follows a container as it writes', async ({ page, pageErr
   const control = (label: string) =>
     page.locator('.pod-logs label.ctrl').filter({ has: page.locator('.lbl', { hasText: label }) }).locator('select');
 
-  // The mesh layer lists one Pod twice, in no fixed order: as `<pod>.<namespace>`
-  // from OAP's Kubernetes lookup, and as `<pod>` without the attributes OAP
-  // finds the Pod by. The page asks for the list once, so load it again until
-  // the first one is there.
+  // OAP can know the Pod before the attributes it finds the Pod by, and the page
+  // asks for the list once: load it again until the Pod's containers are there,
+  // each time after OAP has answered.
   const pod = control('Pod').locator('option', { hasText: new RegExp(`^${POD_LOG_SERVICE}-.+${MESH_DP_SUFFIX}$`) });
+  const container = control('Container').locator(`option[value="${POD_LOG_SERVICE}"]`);
   await expect(async () => {
     await page.goto(`/layer/${MESH_LAYER}/pod-logs`);
     await selectService(page, POD_LOG_SERVICE);
     await expect(pod).toHaveCount(1, { timeout: 5_000 });
+    await control('Pod').selectOption((await pod.getAttribute('value'))!);
+    await expect(container.or(page.locator('.pod-logs .banner')).first()).toBeAttached({ timeout: 20_000 });
+    await expect(container).toBeAttached({ timeout: 1_000 });
   }).toPass({ timeout: 45_000 });
-  await control('Pod').selectOption((await pod.getAttribute('value'))!);
   // The Pod also runs the Envoy sidecar, so say which container.
   await control('Container').selectOption(POD_LOG_SERVICE);
   await page.locator('.tail-btn').click();

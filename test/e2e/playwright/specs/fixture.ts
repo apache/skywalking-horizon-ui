@@ -165,6 +165,9 @@ export const POD_LOG_SERVICE = 'details';
  */
 export const MESH_DP_SUFFIX = '\\.default';
 
+/** The MESH service whose processes the istio case waits for rover to report. */
+export const ROVER_SERVICE = 'productpage';
+
 /**
  * The deployment fixture: BanyanDB running as a CLUSTER, reporting its own
  * observability through FODC.

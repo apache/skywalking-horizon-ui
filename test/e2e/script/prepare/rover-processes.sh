@@ -20,11 +20,9 @@
 # Prints `hasProcesses: true|false` — whether rover has reported processes for
 # ANY instance of the service.
 #
-# Every instance is checked, not the first one. Two pipelines register
-# instances under the same MESH service: OAP's ALS analysis, and rover's
-# process discovery. Only rover's carry processes, and nothing orders the list
-# — so picking `.[0]` reads "rover reported nothing" whenever the ALS instance
-# happens to sort first, which is a coin flip rather than a fixture state.
+# Every instance is checked, not the first one. OAP learns of a Pod from its
+# access logs as well as from rover, and only rover reports processes — so
+# `.[0]` can be a Pod rover has not reached yet, and nothing orders the list.
 
 set -eu
 

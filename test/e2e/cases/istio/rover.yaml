@@ -109,6 +109,15 @@ spec:
             # pipelines land on the same entity.
             - name: ROVER_PROCESS_DISCOVERY_KUBERNETES_ANALYZER_ISTIO_APPLICATION_SERVICE_NAME
               value: '{{.Pod.LabelValue "service.istio.io/canonical-name,app.kubernetes.io/name,app" ""}}'
+            # The same for a Pod. OAP's ALS analysis (`k8s-mesh`) names it
+            # `<pod>.<namespace>`, rover plain `<pod>`: OAP then lists one Pod as
+            # two instances, and the one from rover has no Pod attributes, so
+            # Pod logs cannot be read from it. This is enough only because the
+            # mesh services have short names here. With OAP's default
+            # `<name>.<namespace>` they are the MESH_DP services as well, and
+            # list the plain `<pod>` those have from the Envoy metrics.
+            - name: ROVER_PROCESS_DISCOVERY_KUBERNETES_ANALYZER_ISTIO_APPLICATION_INSTANCE_NAME
+              value: '{{.Pod.Name}}.{{.Pod.Namespace}}'
             - name: ROVER_HOST_PROC_MAPPING
               value: /host/proc
             - name: ROVER_HOST_ETC_MAPPING
