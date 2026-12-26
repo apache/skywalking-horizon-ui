@@ -80,17 +80,17 @@ For one selected node. These widgets are reported per node, so they show how one
 
 For one selected route. Nginx reports a tighter metric set at route scope — requests, latency, bandwidth, status, and the per-route error rates.
 
-- **HTTP Request Trend** — requests per second for the route (`meter_nginx_endpoint_http_requests`).
+- **HTTP Request Trend** — requests per second for the route (`aggregate_labels(meter_nginx_endpoint_http_requests_by_instance, sum)`).
 
 - **HTTP Latency** — request latency in ms for the route (`meter_nginx_endpoint_http_latency`).
 
-- **HTTP Bandwidth** — bandwidth in KB for the route (`meter_nginx_endpoint_http_bandwidth`, divided to KB).
+- **HTTP Bandwidth** — bandwidth in KB for the route (`aggregate_labels(meter_nginx_endpoint_http_bandwidth, sum(type))`, divided to KB).
 
-- **HTTP Status Trend** — requests by HTTP status for the route (`meter_nginx_endpoint_http_status`).
+- **HTTP Status Trend** — requests by HTTP status for the route (`aggregate_labels(meter_nginx_endpoint_http_status, sum(status))`).
 
-- **4xx % / min** — percent of requests returning a `4xx` status per minute for the route (`(meter_nginx_endpoint_http_4xx_requests_increment/meter_nginx_endpoint_http_requests_increment)*100`).
+- **4xx % / min** — percent of requests returning a `4xx` status per minute for the route (`(aggregate_labels(meter_nginx_endpoint_http_4xx_requests_increment_by_instance, sum)/aggregate_labels(meter_nginx_endpoint_http_requests_increment_by_instance, sum))*100`).
 
-- **5xx % / min** — percent of requests returning a `5xx` status per minute for the route (`(meter_nginx_endpoint_http_5xx_requests_increment/meter_nginx_endpoint_http_requests_increment)*100`).
+- **5xx % / min** — percent of requests returning a `5xx` status per minute for the route (`(aggregate_labels(meter_nginx_endpoint_http_5xx_requests_increment_by_instance, sum)/aggregate_labels(meter_nginx_endpoint_http_requests_increment_by_instance, sum))*100`).
 
 ## Logs
 

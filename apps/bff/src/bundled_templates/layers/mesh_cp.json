@@ -113,7 +113,7 @@
           "meter_istio_pilot_xds_eds_reject",
           "meter_istio_pilot_xds_rds_reject",
           "meter_istio_pilot_xds_lds_reject",
-          "meter_istio_pilot_xds_write_timeout"
+          "aggregate_labels(meter_istio_pilot_xds_write_timeout_by_instance,sum)"
         ],
         "expressionLabels": [
           "cds reject",
@@ -141,7 +141,7 @@
         "title": "Pilot Pushes",
         "type": "line",
         "expressions": [
-          "meter_istio_pilot_xds_pushes"
+          "aggregate_labels(meter_istio_pilot_xds_pushes,sum(type))"
         ],
         "span": 4,
         "rowSpan": 2
@@ -151,7 +151,7 @@
         "title": "Sidecar Injection Success",
         "type": "line",
         "expressions": [
-          "meter_istio_sidecar_injection_success_total"
+          "aggregate_labels(meter_istio_sidecar_injection_success_total_by_instance,sum)"
         ],
         "span": 4,
         "rowSpan": 2
@@ -178,8 +178,8 @@
         "title": "Configuration Validation",
         "type": "line",
         "expressions": [
-          "meter_istio_galley_validation_passed",
-          "meter_istio_galley_validation_failed"
+          "aggregate_labels(meter_istio_galley_validation_passed_by_instance,sum)",
+          "aggregate_labels(meter_istio_galley_validation_failed_by_instance,sum)"
         ],
         "expressionLabels": [
           "passed",

@@ -21,7 +21,11 @@
     "service": [
       {
         "id": "cpm",
-        "title": "リクエスト RPM"
+        "title": "リクエスト RPM",
+        "expressionLabels": [
+          "合計",
+          "失敗"
+        ]
       },
       {
         "id": "latency_avg",
@@ -88,6 +92,30 @@
         "title": "モデル別 TPOT"
       },
       {
+        "id": "backend_cpm",
+        "title": "バックエンド別 RPM"
+      },
+      {
+        "id": "backend_failed",
+        "title": "バックエンド別失敗 RPM"
+      },
+      {
+        "id": "backend_tokens",
+        "title": "バックエンド別トークン"
+      },
+      {
+        "id": "backend_latency",
+        "title": "バックエンド別平均レイテンシ"
+      },
+      {
+        "id": "backend_ttft",
+        "title": "バックエンド別 TTFT"
+      },
+      {
+        "id": "backend_tpot",
+        "title": "バックエンド別 TPOT"
+      },
+      {
         "id": "mcp_cpm",
         "title": "MCP RPM",
         "tip": "Model Context Protocol — 使用時のみ。"
@@ -101,6 +129,10 @@
         "title": "MCP エラー RPM"
       },
       {
+        "id": "mcp_failed",
+        "title": "MCP ツール呼び出し失敗 RPM"
+      },
+      {
         "id": "mcp_method",
         "title": "メソッド別 MCP"
       },
@@ -112,7 +144,11 @@
     "instance": [
       {
         "id": "cpm",
-        "title": "リクエスト RPM"
+        "title": "リクエスト RPM",
+        "expressionLabels": [
+          "合計",
+          "失敗"
+        ]
       },
       {
         "id": "latency_avg",

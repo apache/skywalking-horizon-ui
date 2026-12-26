@@ -282,7 +282,7 @@
         "title": "HTTP Status Trend",
         "type": "line",
         "expressions": [
-          "meter_kong_endpoint_http_status"
+          "aggregate_labels(meter_kong_endpoint_http_status,sum(code))"
         ],
         "span": 4,
         "rowSpan": 2
@@ -293,7 +293,7 @@
         "type": "line",
         "unit": "KB/s",
         "expressions": [
-          "meter_kong_endpoint_http_bandwidth/1024"
+          "aggregate_labels(meter_kong_endpoint_http_bandwidth,sum(direction))/1024"
         ],
         "span": 4,
         "rowSpan": 2

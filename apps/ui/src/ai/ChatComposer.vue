@@ -38,6 +38,8 @@ function submit(): void {
 }
 
 function onKeydown(e: KeyboardEvent): void {
+  // Enter belongs to the IME while it composes (see TagInput for keyCode 229).
+  if (e.isComposing || e.keyCode === 229) return;
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault();
     submit();

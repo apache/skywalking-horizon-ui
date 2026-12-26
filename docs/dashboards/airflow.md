@@ -62,9 +62,9 @@ The primary drill-down for one selected Airflow cluster. It opens with four sing
 
 - **DAG Total Parse Time** — seconds to scan and import the queued DAG files (`meter_airflow_dag_total_parse_time`).
 
-- **DAG File Refresh Errors** — DAG file load failures per minute (`meter_airflow_dag_file_refresh_error`).
+- **DAG File Refresh Errors** — DAG file load failures per minute (`aggregate_labels(meter_airflow_dag_file_refresh_error_by_instance, sum)`).
 
-- **Asset Updates** — asset update events per minute (`meter_airflow_asset_updates`).
+- **Asset Updates** — asset update events per minute (`aggregate_labels(meter_airflow_asset_updates_by_instance, sum)`).
 
 ## Instance dashboard
 
