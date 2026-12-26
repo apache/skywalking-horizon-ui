@@ -57,7 +57,7 @@
         "title": "Receive Events",
         "type": "line",
         "expressions": [
-          "satellite_service_receive_event_count"
+          "aggregate_labels(satellite_service_receive_event_count,sum(pipe,status))"
         ],
         "span": 4,
         "rowSpan": 2
@@ -67,7 +67,7 @@
         "title": "Fetch Events",
         "type": "line",
         "expressions": [
-          "satellite_service_fetch_event_count"
+          "aggregate_labels(satellite_service_fetch_event_count,sum(pipe,status))"
         ],
         "span": 4,
         "rowSpan": 2
@@ -77,8 +77,8 @@
         "title": "Queue Input / Output",
         "type": "line",
         "expressions": [
-          "satellite_service_queue_input_count",
-          "satellite_service_send_event_count"
+          "aggregate_labels(satellite_service_queue_input_count,sum(pipe,status))",
+          "aggregate_labels(satellite_service_send_event_count,sum(pipe,status))"
         ],
         "expressionLabels": [
           "input",
