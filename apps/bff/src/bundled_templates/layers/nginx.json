@@ -221,7 +221,7 @@
         "title": "HTTP Request Trend",
         "type": "line",
         "expressions": [
-          "meter_nginx_endpoint_http_requests"
+          "aggregate_labels(meter_nginx_endpoint_http_requests_by_instance,sum)"
         ],
         "span": 4,
         "rowSpan": 2
@@ -243,7 +243,7 @@
         "type": "line",
         "unit": "KB",
         "expressions": [
-          "meter_nginx_endpoint_http_bandwidth/1024"
+          "aggregate_labels(meter_nginx_endpoint_http_bandwidth,sum(type))/1024"
         ],
         "span": 4,
         "rowSpan": 2
@@ -253,7 +253,7 @@
         "title": "HTTP Status Trend",
         "type": "line",
         "expressions": [
-          "meter_nginx_endpoint_http_status"
+          "aggregate_labels(meter_nginx_endpoint_http_status,sum(status))"
         ],
         "span": 6,
         "rowSpan": 2
@@ -264,7 +264,7 @@
         "type": "line",
         "unit": "%",
         "expressions": [
-          "(meter_nginx_endpoint_http_4xx_requests_increment/meter_nginx_endpoint_http_requests_increment)*100"
+          "(aggregate_labels(meter_nginx_endpoint_http_4xx_requests_increment_by_instance,sum)/aggregate_labels(meter_nginx_endpoint_http_requests_increment_by_instance,sum))*100"
         ],
         "span": 3,
         "rowSpan": 2
@@ -275,7 +275,7 @@
         "type": "line",
         "unit": "%",
         "expressions": [
-          "(meter_nginx_endpoint_http_5xx_requests_increment/meter_nginx_endpoint_http_requests_increment)*100"
+          "(aggregate_labels(meter_nginx_endpoint_http_5xx_requests_increment_by_instance,sum)/aggregate_labels(meter_nginx_endpoint_http_requests_increment_by_instance,sum))*100"
         ],
         "span": 3,
         "rowSpan": 2

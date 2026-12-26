@@ -164,7 +164,7 @@
         "type": "line",
         "unit": "/min",
         "expressions": [
-          "meter_airflow_dag_file_refresh_error"
+          "aggregate_labels(meter_airflow_dag_file_refresh_error_by_instance,sum)"
         ],
         "span": 6,
         "rowSpan": 2,
@@ -177,7 +177,7 @@
         "type": "line",
         "unit": "/min",
         "expressions": [
-          "meter_airflow_asset_updates"
+          "aggregate_labels(meter_airflow_asset_updates_by_instance,sum)"
         ],
         "span": 12,
         "rowSpan": 2,

@@ -92,9 +92,9 @@ For one selected node. These widgets are reported per node, so they show how one
 
 For one selected route. Kong reports a tighter metric set at route scope — status, bandwidth, and the three latency views.
 
-- **HTTP Status Trend** — requests per second by status code for the route (`meter_kong_endpoint_http_status`).
+- **HTTP Status Trend** — requests per second by status code for the route (`aggregate_labels(meter_kong_endpoint_http_status, sum(code))`).
 
-- **Total Bandwidth** — ingress / egress bandwidth in KB/s for the route (`meter_kong_endpoint_http_bandwidth`, divided to KB).
+- **Total Bandwidth** — ingress / egress bandwidth in KB/s for the route (`aggregate_labels(meter_kong_endpoint_http_bandwidth, sum(direction))`, divided to KB).
 
 - **Kong Latency** — time spent inside Kong for the route, in ms (`meter_kong_endpoint_kong_latency`).
 
