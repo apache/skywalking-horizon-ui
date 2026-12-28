@@ -26,6 +26,8 @@ import {
   type PublicState,
 } from '../src/index.js';
 import { ConversationModel } from '../src/model.js';
+import { ENGLISH } from '../src/strings.js';
+import { kindTitle } from '../src/vocabulary.js';
 
 /** The Sessionizer's own example document: three talks across a main stream
  *  and a child agent, a tool, a synthetic error and a context reset. The OAP
@@ -158,6 +160,21 @@ describe('mounting the fixture', () => {
     (root.querySelector('[data-tab="relations"]') as HTMLButtonElement).click();
     expect(root.querySelector('.acv-inspector-body')!.textContent).toContain('starts');
     expect(root.querySelector('[data-open-child]')).not.toBeNull();
+  });
+
+  it('names the step at the other end of a relation, and keeps its id as the tooltip', () => {
+    const { root } = mount();
+    const m = new ConversationModel(fixture);
+    const reset = [...m.stepById.values()].find((s) => s.kind === 'epoch.boundary')!;
+    const edge = reset.edges.find((r) => r.type === 'summarizes')!;
+    const summary = m.step(edge.other)!;
+    view!.setState({ step: reset.id });
+    (root.querySelector('[data-tab="relations"]') as HTMLButtonElement).click();
+    const other = root.querySelector<HTMLButtonElement>(`[data-rel="${edge.other}"]`)!;
+    expect(other.getAttribute('title')).toBe(edge.other);
+    expect(other.textContent).toContain(kindTitle(summary.kind, ENGLISH));
+    expect(other.textContent).not.toContain(edge.other);
+    expect(other.parentElement!.querySelector('.acv-child-about')!.textContent).toBe(summary.text!.trim().slice(0, 200));
   });
 
   it('enters a child stream and offers the way back to the step that opened it', () => {
