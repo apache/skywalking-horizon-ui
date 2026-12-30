@@ -36,7 +36,7 @@ Before opening a control plane, the layer landing page lists every Control Plane
 
 ## Service dashboard
 
-The primary drill-down for one selected **Control Plane**, using the `meter_envoy_gw_cp_sv_*` family. Multi-pod counters and gauges are aggregated at query time, keeping bounded operational dimensions (`status`, `runner`, `kind`, `path`, `typeURL`, `reason`, `hit`, `name`).
+The primary drill-down for one selected **Control Plane**, using the `meter_envoy_gw_cp_sv_*` family. Multi-pod counters and gauges are aggregated at query time, keeping bounded operational dimensions (`status`, `runner`, `kind`, `path`, `typeURL`, `reason`, `hit`, `name`). Per-pod metrics that retain `service_instance_id` must be wrapped in `aggregate_labels(<metric>, sum)` when writing custom cross-pod MQE queries.
 
 **xDS snapshots and watchable queues**
 
@@ -62,7 +62,7 @@ The primary drill-down for one selected **Control Plane**, using the `meter_envo
 
 **Controller runtime and Kubernetes client**
 
-- **Controller CPU Usage** — average controller CPU usage percentage (`meter_envoy_gw_cp_sv_cpu_usage`).
+- **Controller CPU Usage** — total controller CPU usage percentage summed across controller pods (`meter_envoy_gw_cp_sv_cpu_usage`, using `aggregate_labels(..., sum)` so idle leader-election standby replicas do not dilute the active leader's CPU).
 
 - **Controller Memory** — resident memory (**RSS**) and **Go Heap Inuse** in MB (`meter_envoy_gw_cp_sv_resident_memory`, `meter_envoy_gw_cp_sv_go_heap_inuse`).
 
@@ -72,7 +72,7 @@ The primary drill-down for one selected **Control Plane**, using the `meter_envo
 
 - **K8s API Client Avg Latency** — average Kubernetes API client request latency in ms (`meter_envoy_gw_cp_sv_k8s_client_latency_avg`).
 
-**Version-specific and feature-specific widgets** — these stay hidden unless the controller reports them:
+**Version-specific and feature-specific widgets** — these stay hidden unless the controller reports them. The three `xds_*` metrics backed by `xds_snapshot_publications_total`, `xds_endpoint_refresh_duration_seconds`, and `xds_endpoint_refresh_skipped_total` require an Envoy Gateway release after `v1.10.1` (`> v1.10.1`):
 
 - **xDS Publications/s** — xDS snapshot publications per second by `path` (`meter_envoy_gw_cp_sv_xds_snapshot_publish_rate`).
 

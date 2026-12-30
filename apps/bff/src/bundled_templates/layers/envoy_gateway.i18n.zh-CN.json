@@ -27,7 +27,7 @@
       {
         "id": "live_proxies",
         "title": "存活代理数",
-        "tip": "server_live 指标为 1 的上报 Envoy 代理 Pod 数量。"
+        "tip": "上报 server_live 指标为 1 的 Envoy 代理 Pod 数量。"
       },
       {
         "id": "xds_connected",
@@ -233,7 +233,7 @@
       },
       {
         "id": "outlier_ejections_active",
-        "title": "活跃异常驱逐数"
+        "title": "活跃异常节点驱逐数"
       },
       {
         "id": "upstream_rq_rps",
@@ -274,7 +274,7 @@
       {
         "id": "circuit_breaker_overflow_rate",
         "title": "熔断溢出",
-        "tip": "每分钟连接和待处理请求的熔断溢出次数。"
+        "tip": "每分钟连接与待处理请求触发熔断溢出的次数。"
       }
     ]
   }

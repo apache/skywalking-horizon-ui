@@ -36,7 +36,7 @@ Before opening a gateway, the layer landing page lists every Gateway with four s
 
 ## Service dashboard
 
-The primary drill-down for one selected **Gateway**. Multi-pod counters and gauges are summed across proxy pods at query time.
+The primary drill-down for one selected **Gateway**. Multi-pod counters and gauges are summed across proxy pods at query time. Per-pod metrics that retain `service_instance_id` must be wrapped in `aggregate_labels(<metric>, sum)` when writing custom cross-pod MQE queries.
 
 **Overview cards**
 
@@ -112,11 +112,11 @@ For one selected **Proxy** pod, using the `meter_envoy_gw_ins_*` family.
 
 ## Endpoint dashboard
 
-For one selected xDS upstream **Cluster** (such as `httproute/default/my-route/rule/0` or a merged `<namespace>/<backend>` cluster), using the `meter_envoy_gw_ep_*` family.
+For one selected xDS upstream **Cluster** (such as `httproute/default/my-route/rule/0`, `tcproute/<namespace>/<name>/rule/-1`, or a merged `<namespace>/<backend>` cluster), using the `meter_envoy_gw_ep_*` family. Per-pod metrics that retain `service_instance_id` must be wrapped in `aggregate_labels(<metric>, sum)` when writing custom cross-pod MQE queries.
 
 **Endpoint health cards**
 
-- **Total Endpoints** (`meter_envoy_gw_ep_membership_total`), **Healthy Endpoints** (`meter_envoy_gw_ep_membership_healthy`), **Degraded Endpoints** (`meter_envoy_gw_ep_membership_degraded`), and **Active Outlier Ejections** (`meter_envoy_gw_ep_outlier_ejections_active`).
+- **Total Endpoints** (`meter_envoy_gw_ep_membership_total`), **Healthy Endpoints** (`meter_envoy_gw_ep_membership_healthy`, aggregated with `min` across proxy pods), **Degraded Endpoints** (`meter_envoy_gw_ep_membership_degraded`, aggregated with `max` across proxy pods), and **Active Outlier Ejections** (`meter_envoy_gw_ep_outlier_ejections_active`, aggregated with `max` across proxy pods).
 
 **Cluster traffic and resilience**
 
@@ -128,7 +128,7 @@ For one selected xDS upstream **Cluster** (such as `httproute/default/my-route/r
 
 ## Logs and Traces
 
-- **Logs** (`type: "otlp"`, service scope) — lists OTLP access logs stored under layer `ENVOY_GATEWAY` (abnormal status codes, Envoy response flags, transport failures, and slow requests sampled by OAP). Abnormal and slow access logs are stored and displayed out of the box; because OAP does not include `http.status_code` and `response.flag` in the global default `otlpLogSearchableTags`, set `SW_OTEL_LOG_SEARCHABLE_TAG_KEYS=level,severity,ai_route_type,http.status_code,response.flag` on OAP if you want tag autocomplete and exact tag filtering for those keys in the **Logs** tab.
+- **Logs** (`type: "otlp"`, service scope) — lists OTLP access logs stored under layer `ENVOY_GATEWAY` (abnormal status codes, Envoy response flags, transport failures, and slow requests sampled by OAP). Healthy `TCPRoute`/`TLSRoute` connection logs (`response_code=0`, `protocol="-"`, no response flag, and no failure reason) are dropped at ingest by default; only TCP logs with failure flags or reasons and abnormal or slow HTTP logs are kept. Abnormal and slow access logs are stored and displayed out of the box; because OAP does not include `http.status_code` and `response.flag` in the global default `otlpLogSearchableTags`, set `SW_OTEL_LOG_SEARCHABLE_TAG_KEYS=level,severity,ai_route_type,http.status_code,response.flag` on OAP if you want tag autocomplete and exact tag filtering for those keys in the **Logs** tab.
 
 - **OTLP Traces** (`traceql-otlp`, `serviceLayer: "OTLP_GENERAL"`) — lists distributed traces exported by Envoy proxies with `service.layer: "OTLP_GENERAL"`. Setting `serviceLayer: "OTLP_GENERAL"` narrows the **OTLP Traces** tab's service picker to all `OTLP_GENERAL` services in the cluster. Because OAP stores `ENVOY_GATEWAY` services with the `envoy-gateway::` prefix (for example `envoy-gateway::eg.default`, displayed as `eg` with namespace `default`) while Envoy Gateway exports OTLP traces without that prefix, select the matching unprefixed `<gateway>.<namespace>` service (or `<gatewayclass>` when `mergeGateways: true`) in the **OTLP Traces** **Service** picker to filter traces for that gateway, or click `↗ trace` on any sampled abnormal or slow request log in the **Logs** tab to open its trace directly by `traceId`. When viewing the call topology in **OTLP Service (`OTLP_GENERAL`)**'s **Topology** tab, you can also jump straight into the **Envoy Gateway** dashboard from the **Service Hierarchy** overlay on the `<gateway>.<namespace>` node.
 
@@ -136,7 +136,9 @@ For one selected xDS upstream **Cluster** (such as `httproute/default/my-route/r
 
 - **SkyWalking OAP 11.2 or later** — registers the `ENVOY_GATEWAY` layer, ships the `meter_envoy_gw_{sv,ins,ep}_*` meter rules, and stores OTLP access logs separately from native logs.
 
-- **Metrics collection** — scrape managed Envoy proxy pods on `:19001/stats/prometheus` with the OpenTelemetry Collector and export via OTLP to OAP with `job_name=envoy-gateway-proxy`, mapping the gateway name and namespace to `service_name` (`<gateway>.<namespace>`, stored in OAP as `envoy-gateway::<gateway>.<namespace>`) and the pod name to `service_instance_id`.
+- **Metrics collection** — scrape managed Envoy proxy pods on `:19001/stats/prometheus` with the OpenTelemetry Collector and export via OTLP to OAP with `job_name=envoy-gateway-proxy`, mapping the gateway name and namespace to `service_name` (`<gateway>.<namespace>`, stored in OAP as `envoy-gateway::<gateway>.<namespace>`) and the pod name to `service_instance_id`. The local zone-aware routing cluster (`<namespace>/<gateway>` in default mode or `<gatewayclass>` when `mergeGateways: true`) and internal listeners on ports `19001` and `19003` are excluded on the metrics side.
+
+- **Known limitations and matching rules** — Under `GatewayNamespace` deploy mode (`provider.kubernetes.deploy.type: GatewayNamespace`), the data-plane proxy Kubernetes `Service` is created in the gateway namespace with the exact name `<gateway>` (`<gateway>.<namespace>`), so `ENVOY_GATEWAY -> K8S_SERVICE` matches automatically by `short-name`. Under the default `ControllerNamespace` deploy mode, the proxy Kubernetes `Service` is created in the controller namespace as `envoy-<namespace>-<gateway>-<hash>`, so it does not match by default; it matches only when the `Gateway` also lives in the controller namespace and sets `EnvoyProxy.spec.provider.kubernetes.envoyService.name: <gateway>`. Route names containing a dot (`.`) cause upstream cluster metrics to be missing.
 
 - **Access logs and traces (`Envoy Gateway >= v1.7.0`)** — configure native OTLP access log export with `service.layer: "ENVOY_GATEWAY"` and native OTLP tracing export with `service.layer: "OTLP_GENERAL"` pointing to OAP's OTLP gRPC port (`:11800`). Attach the `EnvoyProxy` resource per `Gateway` via `Gateway.spec.infrastructure.parametersRef` by default (attach it to `GatewayClass` only when `mergeGateways: true`), and omit `tracing.provider.serviceName` so Envoy Gateway keeps its default per-gateway `<gateway>.<namespace>` service name.
 

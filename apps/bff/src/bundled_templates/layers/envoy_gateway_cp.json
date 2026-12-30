@@ -337,7 +337,7 @@
         "type": "line",
         "unit": "%",
         "expressions": [
-          "aggregate_labels(meter_envoy_gw_cp_sv_cpu_usage,avg)"
+          "aggregate_labels(meter_envoy_gw_cp_sv_cpu_usage,sum)"
         ],
         "span": 4,
         "rowSpan": 2
