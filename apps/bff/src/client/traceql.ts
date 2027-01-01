@@ -48,7 +48,7 @@ import type {
   TraceQLTagScope,
   TraceQLTraceRow,
 } from '@skywalking-horizon-ui/api-client';
-import { attributesReportError } from '@skywalking-horizon-ui/api-client';
+import { attributesReportError, traceqlLiteralValue } from '@skywalking-horizon-ui/api-client';
 import { fmtSecond } from '../util/window.js';
 import type { GraphqlOptions } from './graphql.js';
 import { openOapStream, type StreamAnswer, type StreamCompletion } from './stream-query.js';
@@ -505,8 +505,8 @@ function joinedParts(a: WireStreamedTrace, b: WireStreamedTrace): WireStreamedTr
  */
 export function focusServiceOf(q: string | undefined): string | null {
   if (!q) return null;
-  const m = /(?:^|[{\s&|(])\.?(?:resource\.)?service(?:\.name)?\s*=\s*"([^"]+)"/.exec(q);
-  return m ? m[1] : null;
+  const m = /(?:^|[{\s&|(])\.?(?:resource\.)?service(?:\.name)?\s*=\s*"((?:[^"\\]|\\.)+)"/.exec(q);
+  return m ? traceqlLiteralValue(m[1]!) : null;
 }
 
 /** Whether OAP counted a failure anywhere in the trace. `serviceStats` counts

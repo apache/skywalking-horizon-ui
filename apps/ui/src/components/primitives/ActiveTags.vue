@@ -31,7 +31,8 @@ const { t } = useI18n({ useScope: 'global' });
     <span class="tag-row-label">{{ props.label || t('Active tags') }}</span>
     <span class="tag-chips">
       <span v-for="(tag, i) in props.tags" :key="i" class="tag-chip">
-        <span class="tag-text" :title="tag">{{ tag }}</span>
+        <!-- One line: the chip has one row's height. The title keeps the value as it is. -->
+        <span class="tag-text" :title="tag">{{ tag.replace(/[\r\n]+/g, ' ') }}</span>
         <button type="button" class="tag-x" :aria-label="t('Remove')" @click="emit('remove', i)">×</button>
       </span>
     </span>

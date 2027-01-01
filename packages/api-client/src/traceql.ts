@@ -152,3 +152,18 @@ export interface TraceQLSourceStatus {
   version?: string;
   error?: string;
 }
+
+const CONTROL_ESCAPES: Record<string, string> = { n: '\n', r: '\r', t: '\t' };
+
+/** A value as a TraceQL string literal. Quotes and backslashes in it are
+ *  escaped rather than allowed to end the literal early, and so are line
+ *  breaks, which the language does not take between the quotes. */
+export function traceqlLiteral(value: string): string {
+  return `"${value.replace(/["\\]/g, '\\$&').replace(/\n/g, '\\n').replace(/\r/g, '\\r')}"`;
+}
+
+/** The value that the text between a literal's quotes stands for, as OAP reads
+ *  it: a backslash that starts no escape stays as written. */
+export function traceqlLiteralValue(text: string): string {
+  return text.replace(/\\(["'\\nrt])/g, (_, c: string) => CONTROL_ESCAPES[c] ?? c);
+}
