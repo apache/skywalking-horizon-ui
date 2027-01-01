@@ -291,9 +291,18 @@ function drawRelations(ctx: ViewContext, body: HTMLElement, e: Step): void {
         ${about?.label ? `<small class="acv-child-about">${esc(about.label.slice(0, 200))}</small>` : ''}
         <small>${esc(r.quality)}${r.via ? ` — ${esc(s.joinedOn)} ${esc(r.via)}` : ''}${st.named_by === 'journal' ? ` — ${esc(s.namedFromJournal)}` : ''}</small></div>`;
       }
-      const known = !!m.step(r.other);
+      // A step at the other end is named by what it is and what it says, and
+      // by its agent when that is another one: an id tells a reader nothing,
+      // and a relation can cross streams. The id stays as the tooltip.
+      const other = m.step(r.other);
+      const known = !!other;
+      const what = other
+        ? `${kindTitle(other.kind, s)}${other.name ? ` · ${other.name}` : ''}${other.stream !== e.stream ? ` — ${streamName(ctx, other.stream)}` : ''}`
+        : r.other;
+      const says = other?.text?.trim();
       return `<div class="acv-relation-card${cls}">
-        <button type="button" ${known ? `data-rel="${esc(r.other)}"` : 'disabled'}><strong>${esc(r.dir === 'out' ? s.outgoing : s.incoming)} · ${esc(r.type)}</strong><br>${esc(r.other)}</button>
+        <button type="button" ${known ? `data-rel="${esc(r.other)}" title="${esc(r.other)}"` : 'disabled'}><strong>${esc(r.dir === 'out' ? s.outgoing : s.incoming)} · ${esc(r.type)}</strong><br>${esc(what)}</button>
+        ${says ? `<small class="acv-child-about">${esc(says.slice(0, 200))}</small>` : ''}
         <small>${esc(r.quality)}${r.via ? ` — ${esc(s.joinedOn)} ${esc(r.via)}` : ''}${known ? '' : `<br>${esc(s.otherEndOutside)}`}</small></div>`;
     })
     .join('')}</div>`;

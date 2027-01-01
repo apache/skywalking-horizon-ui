@@ -378,12 +378,13 @@ select.acv-stream-btn { border: 1px solid var(--acv-line); background: var(--acv
 .acv-provenance { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0; }
 .acv-source-badge { padding: 3px 6px; border: 1px solid var(--acv-line); border-radius: 5px; color: var(--acv-muted); background: var(--acv-surface-2); font-size: 10px; }
 .acv-relation-list { display: grid; gap: 8px; }
-.acv-relation-card { padding: 9px; border-left: 3px solid var(--acv-edge); background: var(--acv-surface-2); }
+.acv-relation-card { min-width: 0; padding: 9px; border-left: 3px solid var(--acv-edge); background: var(--acv-surface-2); overflow-wrap: anywhere; }
 .acv-relation-card.inferred { border-color: var(--sw-warn); }
 .acv-relation-card.weak { border-color: var(--acv-fainter); }
 .acv-relation-card button { padding: 0; border: 0; background: transparent; color: var(--acv-text); cursor: pointer; text-align: left; font-size: 12px; }
 .acv-relation-card button[disabled] { cursor: default; color: var(--acv-muted); }
 .acv-relation-card small { display: block; margin-top: 5px; color: var(--acv-muted); line-height: 1.4; }
+.acv-relation-card .acv-child-about { display: -webkit-box; }
 .acv-child-about { display: -webkit-box; overflow: hidden; margin-top: 4px; color: var(--acv-muted); font-size: 11px; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .acv-dive { display: flex; align-items: center; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
 .acv-ref-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
