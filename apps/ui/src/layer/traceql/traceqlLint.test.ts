@@ -110,6 +110,11 @@ describe('lint', () => {
     expect(buildTraceQL({ service: 'svc"quoted' })).toBe('{resource.service.name="svc\\"quoted"}');
   });
 
+  it('escapes a backslash and a line break', () => {
+    expect(buildTraceQL({ tags: [{ key: 'url.path', value: 'C:\\temp\\new' }] })).toBe('{span.url.path="C:\\\\temp\\\\new"}');
+    expect(buildTraceQL({ tags: [{ key: 'db.query.text', value: 'SELECT 1\r\nFROM t' }] })).toBe('{span.db.query.text="SELECT 1\\r\\nFROM t"}');
+  });
+
   it('reads the service out of a hand-written expression', () => {
     expect(serviceInExpression('{resource.service.name="agent::songs" && duration>10ms}')).toBe('agent::songs');
     expect(serviceInExpression('{ resource.service.name = "a b" }')).toBe('a b');

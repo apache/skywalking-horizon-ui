@@ -27,7 +27,7 @@
 import * as monaco from 'monaco-editor';
 import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
 import JsonWorker from 'monaco-editor/esm/vs/language/json/json.worker?worker';
-import type { Catalog, TraceQLDatasource } from '@skywalking-horizon-ui/api-client';
+import { traceqlLiteral, type Catalog, type TraceQLDatasource } from '@skywalking-horizon-ui/api-client';
 import { tokens } from '@skywalking-horizon-ui/design-tokens';
 // Local shim mapping the vantage rrDark slot names to horizon's nested
 // token tree so the Monaco theme below stays readable. The slot semantics
@@ -221,24 +221,21 @@ function registerTraceQL(): void {
         // literal does not end up quoted twice.
         const typed = afterEquals[3]!.length + afterEquals[2]!.length;
         const valueRange = valueRangeBack(typed);
-        // A value the backend reported can contain a quote or a backslash;
-        // it goes in as a literal, so it is escaped like any other.
-        const lit = (v: string) => `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
         if (key === 'status') {
           // The values the LANGUAGE defines, both stores alike. Which of them a
           // given backend applies is its own business, and a completion list
           // narrowed by a measurement of one build goes stale on the next.
           return {
             suggestions: TRACEQL_STATUS_VALUES.map((v) =>
-              item(v, lit(v), 'status', monaco.languages.CompletionItemKind.Value, valueRange),
+              item(v, traceqlLiteral(v), 'status', monaco.languages.CompletionItemKind.Value, valueRange),
             ),
           };
         }
         if (key.endsWith('service.name') || key === 'resource.service') {
-          return { suggestions: schema.services.map((v) => item(v, lit(v), 'service', monaco.languages.CompletionItemKind.Value, valueRange)) };
+          return { suggestions: schema.services.map((v) => item(v, traceqlLiteral(v), 'service', monaco.languages.CompletionItemKind.Value, valueRange)) };
         }
         if (key === 'name' || key === 'span.name') {
-          return { suggestions: schema.spanNames.map((v) => item(v, lit(v), 'span name', monaco.languages.CompletionItemKind.Value, valueRange)) };
+          return { suggestions: schema.spanNames.map((v) => item(v, traceqlLiteral(v), 'span name', monaco.languages.CompletionItemKind.Value, valueRange)) };
         }
         // The reserved resource attributes are not tags and have no value
         // endpoint of their own beyond the two handled above, so nothing is
@@ -247,7 +244,7 @@ function registerTraceQL(): void {
         const tag = key.replace(/^span\.|^\./, '');
         schema.requestValues(tag);
         return {
-          suggestions: schema.valuesFor(tag).map((v) => item(v, lit(v), tag, monaco.languages.CompletionItemKind.Value, valueRange)),
+          suggestions: schema.valuesFor(tag).map((v) => item(v, traceqlLiteral(v), tag, monaco.languages.CompletionItemKind.Value, valueRange)),
         };
       }
 

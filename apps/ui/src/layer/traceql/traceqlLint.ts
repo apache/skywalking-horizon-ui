@@ -29,7 +29,7 @@
  * does not have.
  */
 
-import type { TraceQLDatasource } from '@skywalking-horizon-ui/api-client';
+import { traceqlLiteral, traceqlLiteralValue, type TraceQLDatasource } from '@skywalking-horizon-ui/api-client';
 import {
   TRACEQL_INTRINSICS,
   TRACEQL_RESOURCE_ATTRS,
@@ -149,14 +149,6 @@ export interface BuilderRows {
   tags?: Array<{ key: string; value: string }>;
 }
 
-/** The expression the builder generates — one spanset, equality only. The
- *  editor is there for everything the language can say beyond that. */
-/** A value goes in as a literal, so quotes and backslashes in it are escaped
- *  rather than allowed to end the string early. */
-function lit(value: string): string {
-  return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
-}
-
 /**
  * The service a hand-written expression filters on, or null.
  *
@@ -167,22 +159,24 @@ function lit(value: string): string {
 export function serviceInExpression(q: string): string | null {
   const m = /resource\.service\.name\s*=\s*"((?:[^"\\]|\\.)*)"/.exec(q);
   if (!m) return null;
-  return m[1]!.replace(/\\(["\\])/g, '$1');
+  return traceqlLiteralValue(m[1]!);
 }
 
+/** The expression the builder generates — one spanset, equality only. The
+ *  editor is there for everything the language can say beyond that. */
 export function buildTraceQL(rows: BuilderRows): string {
   const parts: string[] = [];
-  if (rows.service) parts.push(`resource.service.name=${lit(rows.service)}`);
+  if (rows.service) parts.push(`resource.service.name=${traceqlLiteral(rows.service)}`);
   // Instance and span name are resolved against a service id, so alone they
   // filter nothing. The builder only offers them once a service is chosen.
-  if (rows.service && rows.instance) parts.push(`resource.instance=${lit(rows.instance)}`);
-  if (rows.service && rows.remoteService) parts.push(`resource.remote.service=${lit(rows.remoteService)}`);
-  if (rows.spanName) parts.push(`name=${lit(rows.spanName)}`);
-  if (rows.status) parts.push(`status=${lit(rows.status)}`);
+  if (rows.service && rows.instance) parts.push(`resource.instance=${traceqlLiteral(rows.instance)}`);
+  if (rows.service && rows.remoteService) parts.push(`resource.remote.service=${traceqlLiteral(rows.remoteService)}`);
+  if (rows.spanName) parts.push(`name=${traceqlLiteral(rows.spanName)}`);
+  if (rows.status) parts.push(`status=${traceqlLiteral(rows.status)}`);
   if (rows.minDuration) parts.push(`duration>${rows.minDuration}`);
   if (rows.maxDuration) parts.push(`duration<${rows.maxDuration}`);
   for (const t of rows.tags ?? []) {
-    if (t.key && t.value) parts.push(`span.${t.key}=${lit(t.value)}`);
+    if (t.key && t.value) parts.push(`span.${t.key}=${traceqlLiteral(t.value)}`);
   }
   return `{${parts.join(' && ')}}`;
 }

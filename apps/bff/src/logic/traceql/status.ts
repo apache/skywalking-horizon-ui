@@ -39,7 +39,7 @@
  * must never do; success is established by reading the trace instead.
  */
 
-import type { TraceQLTraceRow } from '@skywalking-horizon-ui/api-client';
+import { traceqlLiteralValue, type TraceQLTraceRow } from '@skywalking-horizon-ui/api-client';
 import { traceqlSearch, type TraceQLClientOpts } from '../../client/traceql.js';
 
 /** A `status` the expression already constrains, read outside string literals
@@ -53,7 +53,7 @@ export function statusTermIn(q: string | undefined): 'ok' | 'error' | 'other' | 
   let m: RegExpExecArray | null;
   while ((m = re.exec(q)) !== null) {
     if (insideLiteral(q, m.index)) continue;
-    const v = m[1]!.replace(/\\(["\\])/g, '$1').toLowerCase();
+    const v = traceqlLiteralValue(m[1]!).toLowerCase();
     return v === 'ok' || v === 'error' ? v : 'other';
   }
   return null;

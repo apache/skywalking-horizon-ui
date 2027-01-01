@@ -229,6 +229,7 @@ describe('search: the window is seconds, and the rows are reduced', () => {
     expect(focusServiceOf('{resource.service.name="a"}')).toBe('a');
     expect(focusServiceOf('{.service.name="b" && duration>1ms}')).toBe('b');
     expect(focusServiceOf('{resource.service="c"}')).toBe('c');
+    expect(focusServiceOf('{resource.service.name="a\\"b\\\\c" && duration>1ms}')).toBe('a"b\\c');
     expect(focusServiceOf('{duration>1ms}')).toBeNull();
     expect(focusServiceOf(undefined)).toBeNull();
   });

@@ -182,6 +182,7 @@ export type {
   TraceQLTagValuesResponse,
   TraceQLSourceStatus,
 } from './traceql.js';
+export { traceqlLiteral, traceqlLiteralValue } from './traceql.js';
 export type { SpanOutcome } from './span-status.js';
 export {
   TRACE_ERROR_TAGS,

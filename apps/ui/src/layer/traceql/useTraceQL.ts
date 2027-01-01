@@ -33,7 +33,7 @@ import type {
   TraceQLSourceStatus,
   TraceQLTraceRow,
 } from '@skywalking-horizon-ui/api-client';
-import { traceOutcome } from '@skywalking-horizon-ui/api-client';
+import { traceOutcome, traceqlLiteral } from '@skywalking-horizon-ui/api-client';
 import { bffClient } from '@/api/client';
 import { errorText } from '@/api/permissionDenied';
 import { usePreviewLayerBlock } from '@/controls/previewConfig';
@@ -397,9 +397,7 @@ export function useTraceQLOptions(
     enabled: computed(() => !!service.value),
     queryFn: ({ signal }) =>
       bffClient.traceql.tagValues(ds.value, 'name', window.value, {
-        // The value is interpolated into an expression, so it is escaped the
-        // same way the builder escapes it.
-        q: `{resource.service.name="${service.value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"}`,
+        q: `{resource.service.name=${traceqlLiteral(service.value)}}`,
         layer: parseEntryKey(layerKey.value).layer,
         signal,
       }),
