@@ -111,7 +111,7 @@
       },
       {
         "id": "xds_update_rejected_rate",
-        "title": "xDS 拒绝更新",
+        "title": "被拒绝的 xDS 更新",
         "tip": "Envoy 代理每分钟拒绝的 CDS 和 LDS 更新次数。"
       },
       {

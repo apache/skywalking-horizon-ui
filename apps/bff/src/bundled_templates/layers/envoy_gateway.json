@@ -10,7 +10,7 @@
     "endpoints": "Clusters"
   },
   "naming": {
-    "pattern": "^(?<service>[^.]+)\\.(?<namespace>[^.]+)(?:\\..*)?$",
+    "pattern": "^(?<service>.+)\\.(?<namespace>[^.]+)$",
     "displayGroup": "service",
     "valueGroup": "namespace",
     "alias": "namespace"

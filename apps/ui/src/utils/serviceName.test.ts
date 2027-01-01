@@ -146,7 +146,7 @@ describe('resolveServiceIdentity', () => {
 
   it('stacks legacy + cluster rule — strips `envoy-gateway::` from captured service', () => {
     const rule = {
-      pattern: '^(?<service>[^.]+)\\.(?<namespace>[^.]+)(?:\\..*)?$',
+      pattern: '^(?<service>.+)\\.(?<namespace>[^.]+)$',
       displayGroup: 'service',
       valueGroup: 'namespace',
       alias: 'namespace',
@@ -154,6 +154,13 @@ describe('resolveServiceIdentity', () => {
     expect(resolveServiceIdentity('envoy-gateway::eg.default', rule)).toEqual({
       display: 'eg',
       cluster: 'default',
+      clusterAlias: 'namespace',
+      legacyGroup: 'envoy-gateway',
+    });
+    // A Gateway name can contain dots, a namespace can't.
+    expect(resolveServiceIdentity('envoy-gateway::api.example.com.prod', rule)).toEqual({
+      display: 'api.example.com',
+      cluster: 'prod',
       clusterAlias: 'namespace',
       legacyGroup: 'envoy-gateway',
     });
