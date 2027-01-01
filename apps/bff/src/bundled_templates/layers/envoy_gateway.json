@@ -125,7 +125,7 @@
         ],
         "visibleWhen": {
           "kind": "mqe",
-          "expression": "meter_envoy_gw_sv_tls_cert_expire_remaining_days",
+          "expression": "latest(meter_envoy_gw_sv_tls_cert_expire_remaining_days)",
           "op": "exists"
         },
         "span": 3,
@@ -333,7 +333,7 @@
         ],
         "visibleWhen": {
           "kind": "mqe",
-          "expression": "aggregate_labels(meter_envoy_gw_sv_downstream_tcp_rx_bytes_rate,sum)",
+          "expression": "aggregate_labels(meter_envoy_gw_sv_downstream_tcp_rx_bytes_rate/1024,sum)",
           "op": "exists"
         },
         "span": 6,
@@ -423,7 +423,7 @@
         ],
         "visibleWhen": {
           "kind": "mqe",
-          "expression": "meter_envoy_gw_ins_tls_cert_expire_remaining_days",
+          "expression": "latest(meter_envoy_gw_ins_tls_cert_expire_remaining_days)",
           "op": "exists"
         },
         "span": 2,
