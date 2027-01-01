@@ -1,0 +1,238 @@
+{
+  "alias": "Envoy Gateway Steuerungsebene",
+  "group": "Gateways",
+  "slots": {
+    "services": "Steuerungsebenen",
+    "instances": "Controller"
+  },
+  "layer-header": {
+    "columns": [
+      {
+        "label": "xDS-Updates/s"
+      },
+      {
+        "label": "Status-Updates/s"
+      },
+      {
+        "label": "Watchable/s"
+      },
+      {
+        "label": "Workqueue-Tiefe"
+      }
+    ]
+  },
+  "dashboards": {
+    "service": [
+      {
+        "id": "xds_snapshot_create_rate",
+        "title": "xDS-Snapshot-Erstellungen/s"
+      },
+      {
+        "id": "xds_snapshot_update_rate",
+        "title": "xDS-Snapshot-Updates/s"
+      },
+      {
+        "id": "watchable_subscribe_rate",
+        "title": "Watchable-Abo-Rate"
+      },
+      {
+        "id": "watchable_publish_rate",
+        "title": "Watchable-Veröffentlichungsrate"
+      },
+      {
+        "id": "watchable_subscribe_latency_percentile",
+        "title": "Watchable-Abo-Latenz-Perzentil"
+      },
+      {
+        "id": "status_update_rate",
+        "title": "CRD-Status-Updates/s"
+      },
+      {
+        "id": "status_update_latency_percentile",
+        "title": "CRD-Status-Update-Latenz-Perzentil"
+      },
+      {
+        "id": "resource_apply_rate",
+        "title": "Verwaltete K8s-Ressourcen-Applies/s"
+      },
+      {
+        "id": "resource_apply_latency_percentile",
+        "title": "Verwaltete K8s-Ressourcen-Apply-Latenz-Perzentil"
+      },
+      {
+        "id": "xds_snapshot_publish_rate",
+        "title": "xDS-Veröffentlichungen/s"
+      },
+      {
+        "id": "xds_nack_rate",
+        "title": "Proxy-xDS-NACKs/min"
+      },
+      {
+        "id": "xds_endpoint_refresh_latency_percentile",
+        "title": "Fast-Path-Endpunkt-Aktualisierungslatenz-Perzentil"
+      },
+      {
+        "id": "xds_endpoint_refresh_skipped_rate",
+        "title": "Übersprungene Fast-Path-Endpunkt-Aktualisierungen/min"
+      },
+      {
+        "id": "watchable_panics_rate",
+        "title": "Wiederhergestellte Watchable-Panics/min"
+      },
+      {
+        "id": "resource_delete_rate",
+        "title": "Verwaltete K8s-Ressourcen-Löschungen/s"
+      },
+      {
+        "id": "reconcile_debounce_pending",
+        "title": "Ausstehender Reconcile-Debounce-Batch"
+      },
+      {
+        "id": "reconcile_debounce_delay_percentile",
+        "title": "Reconcile-Debounce-Verzögerungs-Perzentil"
+      },
+      {
+        "id": "wasm_cache_entries",
+        "title": "Wasm-Cache-Einträge"
+      },
+      {
+        "id": "wasm_remote_fetch_rate",
+        "title": "Wasm-Remote-Abrufe/min"
+      },
+      {
+        "id": "wasm_cache_lookup_rate",
+        "title": "Wasm-Cache-Abfragen/min"
+      },
+      {
+        "id": "cpu_usage",
+        "title": "Controller-CPU-Auslastung"
+      },
+      {
+        "id": "memory",
+        "title": "Controller-Speicher",
+        "expressionLabels": [
+          "RSS",
+          "Go Heap Inuse"
+        ]
+      },
+      {
+        "id": "go_goroutines",
+        "title": "Goroutines"
+      },
+      {
+        "id": "workqueue_depth",
+        "title": "Workqueue-Tiefe"
+      },
+      {
+        "id": "k8s_client_latency_avg",
+        "title": "Mittlere Latenz K8s-API-Client"
+      }
+    ],
+    "instance": [
+      {
+        "id": "xds_snapshot_create_rate",
+        "title": "xDS-Snapshot-Erstellungen/s"
+      },
+      {
+        "id": "xds_snapshot_update_rate",
+        "title": "xDS-Snapshot-Updates/s"
+      },
+      {
+        "id": "watchable_subscribe_rate",
+        "title": "Watchable-Abo-Rate"
+      },
+      {
+        "id": "watchable_publish_rate",
+        "title": "Watchable-Veröffentlichungsrate"
+      },
+      {
+        "id": "watchable_subscribe_latency_percentile",
+        "title": "Watchable-Abo-Latenz-Perzentil"
+      },
+      {
+        "id": "status_update_rate",
+        "title": "CRD-Status-Updates/s"
+      },
+      {
+        "id": "status_update_latency_percentile",
+        "title": "CRD-Status-Update-Latenz-Perzentil"
+      },
+      {
+        "id": "resource_apply_rate",
+        "title": "Verwaltete K8s-Ressourcen-Applies/s"
+      },
+      {
+        "id": "resource_apply_latency_percentile",
+        "title": "Verwaltete K8s-Ressourcen-Apply-Latenz-Perzentil"
+      },
+      {
+        "id": "xds_snapshot_publish_rate",
+        "title": "xDS-Veröffentlichungen/s"
+      },
+      {
+        "id": "xds_nack_rate",
+        "title": "Proxy-xDS-NACKs/min"
+      },
+      {
+        "id": "xds_endpoint_refresh_latency_percentile",
+        "title": "Fast-Path-Endpunkt-Aktualisierungslatenz-Perzentil"
+      },
+      {
+        "id": "xds_endpoint_refresh_skipped_rate",
+        "title": "Übersprungene Fast-Path-Endpunkt-Aktualisierungen/min"
+      },
+      {
+        "id": "watchable_panics_rate",
+        "title": "Wiederhergestellte Watchable-Panics/min"
+      },
+      {
+        "id": "resource_delete_rate",
+        "title": "Verwaltete K8s-Ressourcen-Löschungen/s"
+      },
+      {
+        "id": "reconcile_debounce_pending",
+        "title": "Ausstehender Reconcile-Debounce-Batch"
+      },
+      {
+        "id": "reconcile_debounce_delay_percentile",
+        "title": "Reconcile-Debounce-Verzögerungs-Perzentil"
+      },
+      {
+        "id": "wasm_cache_entries",
+        "title": "Wasm-Cache-Einträge"
+      },
+      {
+        "id": "wasm_remote_fetch_rate",
+        "title": "Wasm-Remote-Abrufe/min"
+      },
+      {
+        "id": "wasm_cache_lookup_rate",
+        "title": "Wasm-Cache-Abfragen/min"
+      },
+      {
+        "id": "cpu_usage",
+        "title": "Controller-CPU-Auslastung"
+      },
+      {
+        "id": "memory",
+        "title": "Controller-Speicher",
+        "expressionLabels": [
+          "RSS",
+          "Go Heap Inuse"
+        ]
+      },
+      {
+        "id": "go_goroutines",
+        "title": "Goroutines"
+      },
+      {
+        "id": "workqueue_depth",
+        "title": "Workqueue-Tiefe"
+      },
+      {
+        "id": "k8s_client_latency_avg",
+        "title": "Mittlere Latenz K8s-API-Client"
+      }
+    ]
+  }
+}

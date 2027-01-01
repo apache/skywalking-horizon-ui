@@ -73,7 +73,9 @@
         "AWS_DYNAMODB",
         "AWS_GATEWAY",
         "AWS_API_GATEWAY",
-        "ENVOY_AI_GATEWAY"
+        "ENVOY_AI_GATEWAY",
+        "ENVOY_GATEWAY",
+        "ENVOY_GATEWAY_CP"
       ]
     },
     {
@@ -172,6 +174,14 @@
     "ENVOY_AI_GATEWAY": {
       "color": "#ac6dcc",
       "metric":  { "mqe": "aggregate_labels(meter_envoy_ai_gw_input_token_rate_by_instance,sum) + aggregate_labels(meter_envoy_ai_gw_output_token_rate_by_instance,sum)", "label": "Tokens/min", "unit": "tok/min" }
+    },
+    "ENVOY_GATEWAY": {
+      "color": "#22d3ee",
+      "metric":  { "mqe": "aggregate_labels(meter_envoy_gw_sv_downstream_http_rps,sum)", "label": "RPS", "unit": "req/s" }
+    },
+    "ENVOY_GATEWAY_CP": {
+      "color": "#38bdf8",
+      "metric":  { "mqe": "aggregate_labels(meter_envoy_gw_cp_sv_xds_snapshot_update_rate,sum)", "label": "xDS Updates/s", "unit": "ops/s" }
     },
 
     "MYSQL": {

@@ -250,9 +250,13 @@ export interface DashboardWidget {
    *   - `'duration'` → a SECONDS value rendered as a human time-ago
    *                    (`5m 20s ago`, `2h ago`) — for "time since" / age
    *                    metrics (chart axis labels stay compact: `5m`, `2h`)
+   *   - `'elapsed'`  → a SECONDS value rendered as an adaptive duration
+   *                    without ` ago` (`6d 23h`, `1m 30s`, `45s`) — for
+   *                    uptime / elapsed duration metrics (chart axis labels
+   *                    stay compact: `6d`, `2h`)
    *   - `'enum'`     → a coded value rendered via {@link valueMap}
    */
-  format?: 'int' | 'decimal' | 'compact' | 'duration' | 'enum';
+  format?: 'int' | 'decimal' | 'compact' | 'duration' | 'elapsed' | 'enum';
   /**
    * Value→label map for a `format: 'enum'` `card` whose metric is a coded
    * enum/flag rather than a quantity (e.g. a 1/0 success gauge →

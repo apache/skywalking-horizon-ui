@@ -139,6 +139,10 @@ function cardText(w: DashboardWidget): string {
   }
   return fmtMetricAs(v, w.format as MetricFormat | undefined);
 }
+function scalarChipColor(w: DashboardWidget, v: number): 'ok' | 'warn' | 'err' | 'info' | 'neutral' {
+  const c = w.valueColors?.[String(Math.round(v))];
+  return c === 'ok' || c === 'warn' || c === 'err' || c === 'info' ? c : 'neutral';
+}
 function lineDataLen(w: DashboardWidget): number {
   return compare.value ? compare.value.lineLen(w.id) : (resultOf(w)?.series?.[0]?.data.length ?? 0);
 }
@@ -197,6 +201,15 @@ function loadingOrEmpty(w: DashboardWidget): string {
                   <span class="tw-cc-name" :title="compare.label(e)">{{ compare.label(e) }}</span>
                   <span class="tw-cc-val" :class="{ muted: compare.cardValue(w.id, e) == null }">{{ compare.cardText(w, e) }}</span>
                 </div>
+              </div>
+              <div
+                v-else-if="w.format === 'enum' && w.valueColors && resultOf(w)?.value != null"
+                class="card-chips"
+              >
+                <span
+                  class="status-chip"
+                  :class="`sc-${scalarChipColor(w, resultOf(w)!.value!)}`"
+                >{{ cardText(w) }}</span>
               </div>
               <div v-else class="card-value">
                 <span class="num" :class="{ muted: resultOf(w)?.value == null }">
@@ -418,6 +431,37 @@ function loadingOrEmpty(w: DashboardWidget): string {
   font-size: 10px;
   color: var(--sw-fg-3);
 }
+.card-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: 6px;
+  height: 100%;
+  padding: 6px 0;
+}
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.status-chip::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.sc-ok { color: var(--sw-ok); background: var(--sw-ok-soft); }
+.sc-warn { color: var(--sw-warn); background: var(--sw-warn-soft); }
+.sc-err { color: var(--sw-err); background: var(--sw-err-soft); }
+.sc-info { color: var(--sw-info); background: var(--sw-info-soft); }
+.sc-neutral { color: var(--sw-fg-3); background: var(--sw-bg-2); }
 /* Per-entity compare rows for a card child (mirrors the top-level card-compare). */
 .tw-card-compare {
   display: flex;

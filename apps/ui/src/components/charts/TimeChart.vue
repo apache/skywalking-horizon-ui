@@ -59,7 +59,7 @@ const props = withDefaults(
     /** Numeric format hint — `'int'` rounds all axis labels + tooltip
      *  values to integers (pod counts, replica counts, error counts).
      *  Defaults to the compact-readable rule. */
-    format?: 'int' | 'decimal' | 'compact' | 'duration' | 'enum';
+    format?: 'int' | 'decimal' | 'compact' | 'duration' | 'elapsed' | 'enum';
     /** Explicit x-axis bucket labels. When provided (and length-matched)
      *  these replace the default relative `-Nm` markers — e.g. a caller
      *  with a known window can pass `mm:ss` elapsed labels. */
@@ -124,13 +124,14 @@ function humanize(v: number): string {
 }
 function formatVal(v: number): string {
   if (props.format === 'duration') return `${formatDuration(v)} ago`;
+  if (props.format === 'elapsed') return formatDuration(v);
   if (Math.abs(v) >= 10_000) return humanize(v);
   if (props.format === 'int') return Math.round(v).toString();
   if (props.format === 'decimal') return v.toFixed(1);
   return v.toFixed(2);
 }
 function formatAxis(v: number): string {
-  if (props.format === 'duration') return formatDuration(v, true);
+  if (props.format === 'duration' || props.format === 'elapsed') return formatDuration(v, true);
   if (Math.abs(v) >= 10_000) return humanize(v);
   if (props.format === 'int') return Math.round(v).toString();
   return String(v);

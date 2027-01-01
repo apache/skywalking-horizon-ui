@@ -1,0 +1,711 @@
+{
+  "key": "ENVOY_GATEWAY",
+  "alias": "Envoy Gateway",
+  "group": "Gateways",
+  "color": "var(--sw-cyan)",
+  "documentLink": "https://skywalking.apache.org/docs/main/next/en/setup/backend/backend-envoy-gateway-monitoring/",
+  "aliases": {
+    "services": "Gateways",
+    "instances": "Proxies",
+    "endpoints": "Clusters"
+  },
+  "naming": {
+    "pattern": "^(?<service>.+)\\.(?<namespace>[^.]+)$",
+    "displayGroup": "service",
+    "valueGroup": "namespace",
+    "alias": "namespace"
+  },
+  "components": {
+    "service": true,
+    "instances": true,
+    "endpoints": true,
+    "topology": false,
+    "traces": true,
+    "logs": true
+  },
+  "log": {
+    "scope": "service",
+    "type": "otlp"
+  },
+  "traces": {
+    "sources": ["traceql-otlp"],
+    "stores": {
+      "traceql-otlp": {
+        "serviceLayer": "OTLP_GENERAL"
+      }
+    }
+  },
+  "layer-header": {
+    "orderBy": "rps",
+    "columns": [
+      {
+        "metric": "rps",
+        "label": "RPS",
+        "unit": "req/s",
+        "mqe": "aggregate_labels(meter_envoy_gw_sv_downstream_http_rps,sum)",
+        "aggregation": "sum"
+      },
+      {
+        "metric": "latency",
+        "label": "Avg Latency",
+        "unit": "ms",
+        "mqe": "meter_envoy_gw_sv_downstream_http_latency_avg",
+        "aggregation": "avg"
+      },
+      {
+        "metric": "err5xx",
+        "label": "5xx/s",
+        "unit": "req/s",
+        "mqe": "aggregate_labels(meter_envoy_gw_sv_downstream_http_status_rps{envoy_response_code_class='5'},sum)",
+        "aggregation": "sum"
+      },
+      {
+        "metric": "xds",
+        "label": "xDS State",
+        "mqe": "meter_envoy_gw_sv_xds_connected_state",
+        "aggregation": "avg"
+      }
+    ]
+  },
+  "dashboards": {
+    "service": [
+      {
+        "id": "live_proxies",
+        "title": "Live Proxies",
+        "tip": "Number of reporting Envoy proxy pods whose server_live gauge is 1.",
+        "type": "card",
+        "format": "int",
+        "expressions": [
+          "latest(aggregate_labels(meter_envoy_gw_sv_server_live,sum))"
+        ],
+        "span": 3,
+        "rowSpan": 1
+      },
+      {
+        "id": "xds_connected",
+        "title": "xDS Connected",
+        "tip": "Whether all Envoy proxy pods maintain an active xDS stream to the control plane.",
+        "type": "card",
+        "format": "enum",
+        "valueMap": {
+          "1": "Connected",
+          "0": "Disconnected"
+        },
+        "valueColors": {
+          "1": "ok",
+          "0": "err"
+        },
+        "expressions": [
+          "latest(meter_envoy_gw_sv_xds_connected_state)"
+        ],
+        "span": 3,
+        "rowSpan": 1
+      },
+      {
+        "id": "warming_clusters",
+        "title": "Warming Clusters",
+        "tip": "Clusters currently warming and not yet ready to serve traffic.",
+        "type": "card",
+        "format": "int",
+        "expressions": [
+          "latest(meter_envoy_gw_sv_warming_clusters)"
+        ],
+        "span": 3,
+        "rowSpan": 1
+      },
+      {
+        "id": "tls_cert_expiry",
+        "title": "TLS Min Cert Expiry",
+        "tip": "Days remaining until the earliest Envoy TLS certificate expires.",
+        "type": "card",
+        "unit": "days",
+        "format": "int",
+        "expressions": [
+          "latest(meter_envoy_gw_sv_tls_cert_expire_remaining_days)"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "latest(meter_envoy_gw_sv_tls_cert_expire_remaining_days)",
+          "op": "exists"
+        },
+        "span": 3,
+        "rowSpan": 1
+      },
+      {
+        "id": "downstream_http_rps",
+        "title": "Downstream HTTP RPS",
+        "type": "line",
+        "unit": "req/s",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_sv_downstream_http_rps,sum)"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "downstream_http_status_rps",
+        "title": "Downstream Status RPS",
+        "type": "line",
+        "unit": "req/s",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_sv_downstream_http_status_rps,sum(envoy_response_code_class))"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "downstream_http_latency_avg",
+        "title": "Downstream Latency Avg",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "meter_envoy_gw_sv_downstream_http_latency_avg"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "downstream_http_latency_percentile",
+        "title": "Downstream Latency Percentile",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "meter_envoy_gw_sv_downstream_http_latency_percentile"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "downstream_cx_active",
+        "title": "Active Downstream Connections",
+        "type": "line",
+        "format": "int",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_sv_downstream_http_cx_active,sum)",
+          "aggregate_labels(meter_envoy_gw_sv_downstream_cx_active,sum)"
+        ],
+        "expressionLabels": [
+          "HTTP",
+          "Total Listener"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "downstream_http_bandwidth",
+        "title": "Downstream HTTP Bandwidth",
+        "type": "line",
+        "unit": "KB/s",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_sv_downstream_http_rx_bytes_rate/1024,sum)",
+          "aggregate_labels(meter_envoy_gw_sv_downstream_http_tx_bytes_rate/1024,sum)"
+        ],
+        "expressionLabels": [
+          "RX",
+          "TX"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "upstream_rq_rps",
+        "title": "Upstream RPS",
+        "type": "line",
+        "unit": "req/s",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_sv_upstream_rq_rps,sum)"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "upstream_rq_status_rps",
+        "title": "Upstream Status RPS",
+        "type": "line",
+        "unit": "req/s",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_sv_upstream_rq_status_rps,sum(envoy_response_code_class))"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "upstream_latency_percentile",
+        "title": "Upstream Latency Percentile",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "meter_envoy_gw_sv_upstream_latency_percentile"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "upstream_cx_active",
+        "title": "Active Upstream Connections",
+        "type": "line",
+        "format": "int",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_sv_upstream_cx_active,sum)"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "upstream_resilience",
+        "title": "Upstream Retries / Timeouts / Connect Failures",
+        "type": "line",
+        "unit": "ops/min",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_sv_upstream_rq_retry_rate,sum)",
+          "aggregate_labels(meter_envoy_gw_sv_upstream_rq_timeout_rate,sum)",
+          "aggregate_labels(meter_envoy_gw_sv_upstream_cx_connect_fail_rate,sum)"
+        ],
+        "expressionLabels": [
+          "Retries",
+          "Timeouts",
+          "Connect Failures"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "ratelimit_limited_rate",
+        "title": "Rate-Limited Requests",
+        "type": "line",
+        "unit": "req/min",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_sv_ratelimit_limited_rate,sum)"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "aggregate_labels(meter_envoy_gw_sv_ratelimit_limited_rate,sum)",
+          "op": "exists"
+        },
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "xds_update_rejected_rate",
+        "title": "xDS Rejected Updates",
+        "tip": "CDS and LDS updates rejected by Envoy proxies per minute.",
+        "type": "line",
+        "unit": "ops/min",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_sv_xds_update_rejected_rate,sum)"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "aggregate_labels(meter_envoy_gw_sv_xds_update_rejected_rate,sum)",
+          "op": "exists"
+        },
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "downstream_tcp_cx_rate",
+        "title": "Downstream TCP Connections/s",
+        "type": "line",
+        "unit": "conn/s",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_sv_downstream_tcp_cx_rate,sum)"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "aggregate_labels(meter_envoy_gw_sv_downstream_tcp_cx_rate,sum)",
+          "op": "exists"
+        },
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "downstream_tcp_bandwidth",
+        "title": "Downstream TCP Bandwidth",
+        "type": "line",
+        "unit": "KB/s",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_sv_downstream_tcp_rx_bytes_rate/1024,sum)",
+          "aggregate_labels(meter_envoy_gw_sv_downstream_tcp_tx_bytes_rate/1024,sum)"
+        ],
+        "expressionLabels": [
+          "RX",
+          "TX"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "aggregate_labels(meter_envoy_gw_sv_downstream_tcp_rx_bytes_rate/1024,sum)",
+          "op": "exists"
+        },
+        "span": 6,
+        "rowSpan": 2
+      }
+    ],
+    "instance": [
+      {
+        "id": "server_live",
+        "title": "Server Live",
+        "type": "card",
+        "format": "enum",
+        "valueMap": {
+          "1": "Live",
+          "0": "Down"
+        },
+        "valueColors": {
+          "1": "ok",
+          "0": "err"
+        },
+        "expressions": [
+          "latest(meter_envoy_gw_ins_server_live)"
+        ],
+        "span": 2,
+        "rowSpan": 1
+      },
+      {
+        "id": "xds_connected",
+        "title": "xDS Connected",
+        "type": "card",
+        "format": "enum",
+        "valueMap": {
+          "1": "Connected",
+          "0": "Disconnected"
+        },
+        "valueColors": {
+          "1": "ok",
+          "0": "err"
+        },
+        "expressions": [
+          "latest(meter_envoy_gw_ins_xds_connected_state)"
+        ],
+        "span": 2,
+        "rowSpan": 1
+      },
+      {
+        "id": "server_uptime",
+        "title": "Uptime",
+        "type": "card",
+        "format": "elapsed",
+        "expressions": [
+          "latest(meter_envoy_gw_ins_server_uptime)"
+        ],
+        "span": 2,
+        "rowSpan": 1
+      },
+      {
+        "id": "worker_threads",
+        "title": "Worker Threads",
+        "type": "card",
+        "format": "int",
+        "expressions": [
+          "latest(meter_envoy_gw_ins_worker_threads)"
+        ],
+        "span": 2,
+        "rowSpan": 1
+      },
+      {
+        "id": "warming_clusters",
+        "title": "Warming Clusters",
+        "type": "card",
+        "format": "int",
+        "expressions": [
+          "latest(meter_envoy_gw_ins_warming_clusters)"
+        ],
+        "span": 2,
+        "rowSpan": 1
+      },
+      {
+        "id": "tls_cert_expiry",
+        "title": "TLS Min Cert Expiry",
+        "type": "card",
+        "unit": "days",
+        "format": "int",
+        "expressions": [
+          "latest(meter_envoy_gw_ins_tls_cert_expire_remaining_days)"
+        ],
+        "visibleWhen": {
+          "kind": "mqe",
+          "expression": "latest(meter_envoy_gw_ins_tls_cert_expire_remaining_days)",
+          "op": "exists"
+        },
+        "span": 2,
+        "rowSpan": 1
+      },
+      {
+        "id": "downstream_http_rps",
+        "title": "Downstream HTTP RPS",
+        "type": "line",
+        "unit": "req/s",
+        "expressions": [
+          "meter_envoy_gw_ins_downstream_http_rps"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "downstream_http_status_rps",
+        "title": "Downstream Status RPS",
+        "type": "line",
+        "unit": "req/s",
+        "expressions": [
+          "meter_envoy_gw_ins_downstream_http_status_rps"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "downstream_http_latency_avg",
+        "title": "Downstream Latency Avg",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "meter_envoy_gw_ins_downstream_http_latency_avg"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "downstream_http_latency_percentile",
+        "title": "Downstream Latency Percentile",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "meter_envoy_gw_ins_downstream_http_latency_percentile"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "downstream_cx_active",
+        "title": "Active Downstream Connections",
+        "type": "line",
+        "format": "int",
+        "expressions": [
+          "meter_envoy_gw_ins_downstream_http_cx_active",
+          "meter_envoy_gw_ins_downstream_cx_active"
+        ],
+        "expressionLabels": [
+          "HTTP",
+          "Total Listener"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "downstream_http_bandwidth",
+        "title": "Downstream HTTP Bandwidth",
+        "type": "line",
+        "unit": "KB/s",
+        "expressions": [
+          "meter_envoy_gw_ins_downstream_http_rx_bytes_rate/1024",
+          "meter_envoy_gw_ins_downstream_http_tx_bytes_rate/1024"
+        ],
+        "expressionLabels": [
+          "RX",
+          "TX"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "upstream_rq_rps",
+        "title": "Upstream RPS",
+        "type": "line",
+        "unit": "req/s",
+        "expressions": [
+          "meter_envoy_gw_ins_upstream_rq_rps"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "upstream_latency_percentile",
+        "title": "Upstream Latency Percentile",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "meter_envoy_gw_ins_upstream_latency_percentile"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "upstream_resilience",
+        "title": "Upstream Retries / Timeouts / Connect Failures",
+        "type": "line",
+        "unit": "ops/min",
+        "expressions": [
+          "meter_envoy_gw_ins_upstream_rq_retry_rate",
+          "meter_envoy_gw_ins_upstream_rq_timeout_rate",
+          "meter_envoy_gw_ins_upstream_cx_connect_fail_rate"
+        ],
+        "expressionLabels": [
+          "Retries",
+          "Timeouts",
+          "Connect Failures"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "memory",
+        "title": "Envoy Memory",
+        "type": "line",
+        "unit": "MB",
+        "expressions": [
+          "meter_envoy_gw_ins_memory_allocated/1024/1024",
+          "meter_envoy_gw_ins_memory_heap_size/1024/1024"
+        ],
+        "expressionLabels": [
+          "Allocated",
+          "Heap Size"
+        ],
+        "span": 12,
+        "rowSpan": 2
+      }
+    ],
+    "endpoint": [
+      {
+        "id": "membership_total",
+        "title": "Total Endpoints",
+        "type": "card",
+        "format": "int",
+        "expressions": [
+          "latest(meter_envoy_gw_ep_membership_total)"
+        ],
+        "span": 3,
+        "rowSpan": 1
+      },
+      {
+        "id": "membership_healthy",
+        "title": "Healthy Endpoints",
+        "type": "card",
+        "format": "int",
+        "expressions": [
+          "latest(meter_envoy_gw_ep_membership_healthy)"
+        ],
+        "span": 3,
+        "rowSpan": 1
+      },
+      {
+        "id": "membership_degraded",
+        "title": "Degraded Endpoints",
+        "type": "card",
+        "format": "int",
+        "expressions": [
+          "latest(meter_envoy_gw_ep_membership_degraded)"
+        ],
+        "span": 3,
+        "rowSpan": 1
+      },
+      {
+        "id": "outlier_ejections_active",
+        "title": "Active Outlier Ejections",
+        "type": "card",
+        "format": "int",
+        "expressions": [
+          "latest(meter_envoy_gw_ep_outlier_ejections_active)"
+        ],
+        "span": 3,
+        "rowSpan": 1
+      },
+      {
+        "id": "upstream_rq_rps",
+        "title": "Cluster RPS",
+        "type": "line",
+        "unit": "req/s",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_ep_upstream_rq_rps,sum)"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "upstream_rq_status_rps",
+        "title": "Cluster Status RPS",
+        "type": "line",
+        "unit": "req/s",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_ep_upstream_rq_status_rps,sum(envoy_response_code_class))"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "upstream_latency_avg",
+        "title": "Cluster Latency Avg",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "meter_envoy_gw_ep_upstream_latency_avg"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "upstream_latency_percentile",
+        "title": "Cluster Latency Percentile",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "meter_envoy_gw_ep_upstream_latency_percentile"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "upstream_cx_active",
+        "title": "Active Connections",
+        "type": "line",
+        "format": "int",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_ep_upstream_cx_active,sum)"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "upstream_bandwidth",
+        "title": "Cluster Bandwidth",
+        "type": "line",
+        "unit": "KB/s",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_ep_upstream_rx_bytes_rate/1024,sum)",
+          "aggregate_labels(meter_envoy_gw_ep_upstream_tx_bytes_rate/1024,sum)"
+        ],
+        "expressionLabels": [
+          "RX",
+          "TX"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "upstream_retries_timeouts",
+        "title": "Retries & Timeouts",
+        "type": "line",
+        "unit": "ops/min",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_ep_upstream_rq_retry_rate,sum)",
+          "aggregate_labels(meter_envoy_gw_ep_upstream_rq_timeout_rate,sum)"
+        ],
+        "expressionLabels": [
+          "Retries",
+          "Timeouts"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "circuit_breaker_overflow_rate",
+        "title": "Circuit-Breaker Overflows",
+        "tip": "Connection and pending-request circuit-breaker overflows per minute.",
+        "type": "line",
+        "unit": "ops/min",
+        "expressions": [
+          "aggregate_labels(meter_envoy_gw_ep_circuit_breaker_overflow_rate,sum)"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      }
+    ]
+  }
+}

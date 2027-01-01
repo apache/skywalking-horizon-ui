@@ -265,6 +265,7 @@ function nodeVal(n: InstanceTopologyNode, def: TopologyMetricDef | null): number
 function fmtVal(v: number | null, unit?: string, format?: TopologyMetricDef['format'], compact = false): string {
   if (v === null) return '—';
   if (format === 'duration') return compact ? formatDuration(v, true) : `${formatDuration(v)} ago`;
+  if (format === 'elapsed') return formatDuration(v, compact);
   const body = format ? fmtMetricAs(v, format) : fmtMetric(v);
   return unit ? `${body}${unit === '%' ? '' : ' '}${unit}` : body;
 }

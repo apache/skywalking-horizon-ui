@@ -49,9 +49,12 @@ export interface TopologyMetricDef {
   /** Optional unit shown next to the value (e.g. `"rpm"`, `"ms"`, `"%"`). */
   unit?: string;
   /** Numeric formatting override for the displayed value — same hints as a
-   *  dashboard widget (`'int'` / `'decimal'` / `'compact'` / `'duration'`,
-   *  the last rendering a SECONDS value as a human time-ago like `5m ago`). */
-  format?: 'int' | 'decimal' | 'compact' | 'duration';
+   *  dashboard widget (`'int'` / `'decimal'` / `'compact'` / `'duration'` /
+   *  `'elapsed'`). `'duration'` renders a SECONDS value as a human time-ago
+   *  (`5m ago`); `'elapsed'` renders an adaptive duration without ` ago`
+   *  (`6d 23h`, `1m 30s`, `45s`) for uptime / elapsed metrics, keeping compact
+   *  axis labels (`6d`, `2h`). */
+  format?: 'int' | 'decimal' | 'compact' | 'duration' | 'elapsed';
   /**
    * Visual binding for the renderer:
    *   - `center`     — number printed in the centre of the circle / box.

@@ -89,6 +89,7 @@ describe('retypeWidget — a type change keeps only what the new type reads', ()
   it('drops the enum format, which only a card reads, and keeps the others', () => {
     expect(retypeWidget(full('card'), 'line').format).toBeUndefined();
     expect(retypeWidget({ ...full('card'), format: 'duration' }, 'line').format).toBe('duration');
+    expect(retypeWidget({ ...full('card'), format: 'elapsed' }, 'line').format).toBe('elapsed');
   });
 
   it('drops the trace store, which only a record widget reads', () => {

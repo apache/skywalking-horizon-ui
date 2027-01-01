@@ -1,0 +1,281 @@
+{
+  "alias": "Envoy Gateway",
+  "group": "Passerelles",
+  "slots": {
+    "services": "Passerelles",
+    "instances": "Proxys",
+    "endpoints": "Clusters"
+  },
+  "layer-header": {
+    "columns": [
+      {
+        "label": "RPS"
+      },
+      {
+        "label": "Latence moyenne"
+      },
+      {
+        "label": "5xx/s"
+      },
+      {
+        "label": "État xDS"
+      }
+    ]
+  },
+  "dashboards": {
+    "service": [
+      {
+        "id": "live_proxies",
+        "title": "Proxys actifs",
+        "tip": "Nombre de pods proxy Envoy signalant server_live = 1."
+      },
+      {
+        "id": "xds_connected",
+        "title": "xDS connecté",
+        "tip": "Indique si tous les pods proxy Envoy maintiennent un flux xDS actif vers le plan de contrôle.",
+        "valueMap": {
+          "1": "Connecté",
+          "0": "Déconnecté"
+        }
+      },
+      {
+        "id": "warming_clusters",
+        "title": "Clusters en préparation",
+        "tip": "Clusters en cours d'initialisation et pas encore prêts à servir le trafic."
+      },
+      {
+        "id": "tls_cert_expiry",
+        "title": "Expiration min. du cert. TLS",
+        "tip": "Jours restants avant l'expiration la plus proche d'un certificat TLS Envoy."
+      },
+      {
+        "id": "downstream_http_rps",
+        "title": "RPS HTTP downstream"
+      },
+      {
+        "id": "downstream_http_status_rps",
+        "title": "RPS par statut downstream"
+      },
+      {
+        "id": "downstream_http_latency_avg",
+        "title": "Latence moyenne downstream"
+      },
+      {
+        "id": "downstream_http_latency_percentile",
+        "title": "Centile de latence downstream"
+      },
+      {
+        "id": "downstream_cx_active",
+        "title": "Connexions downstream actives",
+        "expressionLabels": [
+          "HTTP",
+          "Total listeners"
+        ]
+      },
+      {
+        "id": "downstream_http_bandwidth",
+        "title": "Bande passante HTTP downstream",
+        "expressionLabels": [
+          "RX",
+          "TX"
+        ]
+      },
+      {
+        "id": "upstream_rq_rps",
+        "title": "RPS upstream"
+      },
+      {
+        "id": "upstream_rq_status_rps",
+        "title": "RPS par statut upstream"
+      },
+      {
+        "id": "upstream_latency_percentile",
+        "title": "Centile de latence upstream"
+      },
+      {
+        "id": "upstream_cx_active",
+        "title": "Connexions upstream actives"
+      },
+      {
+        "id": "upstream_resilience",
+        "title": "Nouvelles tentatives / Délais expirés / Échecs de connexion upstream",
+        "expressionLabels": [
+          "Nouvelles tentatives",
+          "Délais expirés",
+          "Échecs de connexion"
+        ]
+      },
+      {
+        "id": "ratelimit_limited_rate",
+        "title": "Requêtes limitées en débit"
+      },
+      {
+        "id": "xds_update_rejected_rate",
+        "title": "Mises à jour xDS rejetées",
+        "tip": "Mises à jour CDS et LDS rejetées par les proxys Envoy par minute."
+      },
+      {
+        "id": "downstream_tcp_cx_rate",
+        "title": "Connexions TCP downstream/s"
+      },
+      {
+        "id": "downstream_tcp_bandwidth",
+        "title": "Bande passante TCP downstream",
+        "expressionLabels": [
+          "RX",
+          "TX"
+        ]
+      }
+    ],
+    "instance": [
+      {
+        "id": "server_live",
+        "title": "Serveur actif",
+        "valueMap": {
+          "1": "Actif",
+          "0": "Arrêté"
+        }
+      },
+      {
+        "id": "xds_connected",
+        "title": "xDS connecté",
+        "valueMap": {
+          "1": "Connecté",
+          "0": "Déconnecté"
+        }
+      },
+      {
+        "id": "server_uptime",
+        "title": "Disponibilité"
+      },
+      {
+        "id": "worker_threads",
+        "title": "Threads worker"
+      },
+      {
+        "id": "warming_clusters",
+        "title": "Clusters en préparation"
+      },
+      {
+        "id": "tls_cert_expiry",
+        "title": "Expiration min. du cert. TLS"
+      },
+      {
+        "id": "downstream_http_rps",
+        "title": "RPS HTTP downstream"
+      },
+      {
+        "id": "downstream_http_status_rps",
+        "title": "RPS par statut downstream"
+      },
+      {
+        "id": "downstream_http_latency_avg",
+        "title": "Latence moyenne downstream"
+      },
+      {
+        "id": "downstream_http_latency_percentile",
+        "title": "Centile de latence downstream"
+      },
+      {
+        "id": "downstream_cx_active",
+        "title": "Connexions downstream actives",
+        "expressionLabels": [
+          "HTTP",
+          "Total listeners"
+        ]
+      },
+      {
+        "id": "downstream_http_bandwidth",
+        "title": "Bande passante HTTP downstream",
+        "expressionLabels": [
+          "RX",
+          "TX"
+        ]
+      },
+      {
+        "id": "upstream_rq_rps",
+        "title": "RPS upstream"
+      },
+      {
+        "id": "upstream_latency_percentile",
+        "title": "Centile de latence upstream"
+      },
+      {
+        "id": "upstream_resilience",
+        "title": "Nouvelles tentatives / Délais expirés / Échecs de connexion upstream",
+        "expressionLabels": [
+          "Nouvelles tentatives",
+          "Délais expirés",
+          "Échecs de connexion"
+        ]
+      },
+      {
+        "id": "memory",
+        "title": "Mémoire Envoy",
+        "expressionLabels": [
+          "Allouée",
+          "Taille du heap"
+        ]
+      }
+    ],
+    "endpoint": [
+      {
+        "id": "membership_total",
+        "title": "Endpoints totaux"
+      },
+      {
+        "id": "membership_healthy",
+        "title": "Endpoints sains"
+      },
+      {
+        "id": "membership_degraded",
+        "title": "Endpoints dégradés"
+      },
+      {
+        "id": "outlier_ejections_active",
+        "title": "Éjections outlier actives"
+      },
+      {
+        "id": "upstream_rq_rps",
+        "title": "RPS du cluster"
+      },
+      {
+        "id": "upstream_rq_status_rps",
+        "title": "RPS par statut du cluster"
+      },
+      {
+        "id": "upstream_latency_avg",
+        "title": "Latence moyenne du cluster"
+      },
+      {
+        "id": "upstream_latency_percentile",
+        "title": "Centile de latence du cluster"
+      },
+      {
+        "id": "upstream_cx_active",
+        "title": "Connexions actives"
+      },
+      {
+        "id": "upstream_bandwidth",
+        "title": "Bande passante du cluster",
+        "expressionLabels": [
+          "RX",
+          "TX"
+        ]
+      },
+      {
+        "id": "upstream_retries_timeouts",
+        "title": "Nouvelles tentatives et délais expirés",
+        "expressionLabels": [
+          "Nouvelles tentatives",
+          "Délais expirés"
+        ]
+      },
+      {
+        "id": "circuit_breaker_overflow_rate",
+        "title": "Débordements circuit breaker",
+        "tip": "Débordements par minute des connexions et requêtes en attente du circuit breaker."
+      }
+    ]
+  }
+}

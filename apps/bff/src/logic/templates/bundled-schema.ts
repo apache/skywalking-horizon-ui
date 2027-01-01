@@ -307,7 +307,7 @@ function buildLayerSchemas(complete: boolean) {
       label: text,
       mqe: text,
       unit: z.string().optional(),
-      format: z.enum(['int', 'decimal', 'compact', 'duration']).optional(),
+      format: z.enum(['int', 'decimal', 'compact', 'duration', 'elapsed']).optional(),
       role: z.enum(['center', 'ring', 'secondary', 'lineServer', 'lineClient']).optional(),
       aggregation: aggregationSchema.optional(),
       thresholds: thresholdsSchema.optional(),
