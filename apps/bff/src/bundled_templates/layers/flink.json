@@ -381,7 +381,7 @@
         "type": "line",
         "unit": "%",
         "expressions": [
-          "meter_flink_taskManager_inPoolUsage*10",
+          "meter_flink_taskManager_inPoolUsage",
           "meter_flink_taskManager_outPoolUsage"
         ],
         "expressionLabels": [
